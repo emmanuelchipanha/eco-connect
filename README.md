@@ -1,32 +1,41 @@
-# React + TypeScript + Vite
+# ECO CONNECT — Hisa Eco Save & Credit
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+React + TypeScript + Vite application connected to the existing Supabase project.
 
-Currently, two official plugins are available:
+## Run locally
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+1. Install Node.js (current LTS).
+2. Run `npm install`.
+3. Confirm `.env` contains the correct `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` for the existing Supabase project.
+4. Run `npm run dev`.
+5. For a production build, run `npm run build`.
 
-## React Compiler
+Never put a Supabase `service_role` or secret key in the browser application. The app uses the public publishable/anon key and Supabase Row Level Security.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Excel workbook import
 
-## Expanding the Oxlint configuration
+The Administration page includes an `.xlsx` uploader for the latest **Credit and Savings Registry - WCS** workbook. It expects these six sheet names:
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
+- `Users`
+- `Deposits`
+- `Loans`
+- `Reports`
+- `Bank Accounts`
+- `Bank Transactions`
 
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
-```
+The importer reads the workbook in the browser without adding a third-party Excel package. It previews the workbook, then allows a `SYSTEM_ADMIN` to confirm import. It maps Excel fields into the existing `eco_*` tables; it does not create a new database or delete existing records.
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+Import behaviour:
+
+- `Users`: matches members by `Member ID`; updates identity/group and opening snapshot fields. `Initial Deposit` is used for opening savings. `Amount Deposited` is not imported because detailed deposit rows are imported separately.
+- `Deposits`: uses `Deposit ID` as `transaction_id`; existing IDs are updated instead of inserted again.
+- `Loans`: uses `Loan ID` as `transaction_id`; existing IDs are updated instead of inserted again. `Reason for Loan` maps to `loan_reason`.
+- `Bank Accounts`: matches by bank name + account number; signatory names are saved in `account_holder`.
+- `Bank Transactions`: matches existing rows by account, date, type and amount before inserting.
+- `Reports`: not imported; reports should be calculated from live database records. Formula errors in the workbook's Reports sheet are therefore not copied into the system.
+
+The import is performed as a sequence of Supabase operations, not one database transaction. If a permission or validation error interrupts an import, correct the cause and re-run the same workbook; member IDs and transaction IDs are used to avoid re-creating the same records. Review the import summary and database records after each import.
+
+## Existing workflows retained
+
+Dashboard, groups, members, savings/repayments, loans, loan applications, SMS queue, banking, CSV reports, login and role-based access remain in the application.
