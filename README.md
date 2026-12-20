@@ -1,41 +1,28 @@
-# ECO CONNECT — Hisa Eco Save & Credit
+# ECO CONNECT — AI VSLA Data Analyst
 
-React + TypeScript + Vite application connected to the existing Supabase project.
+This Supabase Edge Function calls Vercel AI Gateway from the server. The gateway key is never placed in Vite/browser code.
 
-## Run locally
+## Configure once in Supabase
 
-1. Install Node.js (current LTS).
-2. Run `npm install`.
-3. Confirm `.env` contains the correct `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` for the existing Supabase project.
-4. Run `npm run dev`.
-5. For a production build, run `npm run build`.
+1. Create an AI Gateway API key in the Vercel AI Gateway dashboard.
+2. In the Supabase project terminal/CLI, set the key as an Edge Function secret:
 
-Never put a Supabase `service_role` or secret key in the browser application. The app uses the public publishable/anon key and Supabase Row Level Security.
+   `supabase secrets set AI_GATEWAY_API_KEY=YOUR_KEY`
 
-## Excel workbook import
+3. Optional model override (default is `openai/gpt-4.1-mini`):
 
-The Administration page includes an `.xlsx` uploader for the latest **Credit and Savings Registry - WCS** workbook. It expects these six sheet names:
+   `supabase secrets set AI_GATEWAY_MODEL=provider/model-slug`
 
-- `Users`
-- `Deposits`
-- `Loans`
-- `Reports`
-- `Bank Accounts`
-- `Bank Transactions`
+4. Deploy:
 
-The importer reads the workbook in the browser without adding a third-party Excel package. It previews the workbook, then allows a `SYSTEM_ADMIN` to confirm import. It maps Excel fields into the existing `eco_*` tables; it does not create a new database or delete existing records.
+   `supabase functions deploy eco-ai-analyst`
 
-Import behaviour:
+5. Ensure the function has JWT verification enabled (default Supabase function behavior). It also independently validates the caller's JWT and active `eco_profiles` record.
 
-- `Users`: matches members by `Member ID`; updates identity/group and opening snapshot fields. `Initial Deposit` is used for opening savings. `Amount Deposited` is not imported because detailed deposit rows are imported separately.
-- `Deposits`: uses `Deposit ID` as `transaction_id`; existing IDs are updated instead of inserted again.
-- `Loans`: uses `Loan ID` as `transaction_id`; existing IDs are updated instead of inserted again. `Reason for Loan` maps to `loan_reason`.
-- `Bank Accounts`: matches by bank name + account number; signatory names are saved in `account_holder`.
-- `Bank Transactions`: matches existing rows by account, date, type and amount before inserting.
-- `Reports`: not imported; reports should be calculated from live database records. Formula errors in the workbook's Reports sheet are therefore not copied into the system.
+## Data handling
 
-The import is performed as a sequence of Supabase operations, not one database transaction. If a permission or validation error interrupts an import, correct the cause and re-run the same workbook; member IDs and transaction IDs are used to avoid re-creating the same records. Review the import summary and database records after each import.
-
-## Existing workflows retained
-
-Dashboard, groups, members, savings/repayments, loans, loan applications, SMS queue, banking, CSV reports, login and role-based access remain in the application.
+- The function is read-only and never writes to financial tables.
+- The browser sends aggregated group/system statistics, not member names, phone numbers, emails or bank account numbers.
+- An uploaded `.xlsx` is summarized locally in the browser. The AI receives sheet names, row counts, numeric aggregates, category frequencies and sheet names, row counts, numeric aggregates and category frequencies. Avoid uploading confidential or personally identifying data.
+- The Edge Function limits question length and context size and checks that the caller has an active ECO CONNECT profile.
+- AI output is decision support. Verify important calculations against official records.
