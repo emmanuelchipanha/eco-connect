@@ -1,2 +1,5 @@
 [functions.eco-ai-analyst]
 verify_jwt = true
+
+[functions.eco-admin-create-user]
+verify_jwt = true
