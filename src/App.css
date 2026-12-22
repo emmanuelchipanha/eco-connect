@@ -150,3 +150,76 @@ body{background:#f5f8f6;color:var(--eco-ink)}
 .file-action input { position:absolute; inset:0; opacity:0; cursor:pointer; width:100%; }
 .profile-settings-panel .ec-form { max-width:560px; }
 @media(max-width:700px) { .chart-heading-actions { justify-content:flex-start; } .chart-export-tools .secondary-btn { font-size:10px; padding:6px 8px; } }
+/* AI Analyst input readability */
+.ai-composer {
+  background: #ffffff !important;
+  color: #1f2937 !important;
+  border: 1px solid #cbd5e1 !important;
+  caret-color: #1f2937 !important;
+}
+
+.ai-composer::placeholder {
+  color: #64748b !important;
+  opacity: 1 !important;
+}
+
+.ai-composer:focus {
+  background: #ffffff !important;
+  color: #1f2937 !important;
+  border-color: #25845b !important;
+  outline: 2px solid #25845b22;
+}
+
+/* ECO CONNECT profile photos and branding */
+.profile-photo-section {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+  margin: 16px 0;
+}
+
+.profile-photo-large,
+.profile-photo-placeholder {
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.profile-photo-placeholder {
+  display: grid;
+  place-items: center;
+  background: #e8f3ec;
+  color: #176b45;
+  font-size: 25px;
+  font-weight: 700;
+}
+
+.brand-logo-image {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: inherit;
+}
+
+.system-logo-preview {
+  display: block;
+  width: auto;
+  max-width: 180px;
+  max-height: 100px;
+  object-fit: contain;
+  margin: 14px 0;
+  padding: 8px;
+  border: 1px solid #e2e8e4;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.avatar img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
