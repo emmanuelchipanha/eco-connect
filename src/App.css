@@ -119,3 +119,34 @@ body{background:#f5f8f6;color:var(--eco-ink)}
 /* Consistent native calendar controls across every date field */
 .ec-field input[type="date"],.ec-filter-row input[type="date"]{cursor:pointer;color-scheme:light;min-height:39px}
 .ec-field input[type="date"]::-webkit-calendar-picker-indicator,.ec-filter-row input[type="date"]::-webkit-calendar-picker-indicator{cursor:pointer;opacity:.85;padding:2px}
+
+/* ECO CONNECT requested accessibility, chart export and profile controls */
+.ai-composer textarea,
+.ai-composer textarea:focus,
+.ai-composer textarea:hover {
+  background: #ffffff !important;
+  color: #17251d !important;
+  -webkit-text-fill-color: #17251d !important;
+  caret-color: #17251d !important;
+  border: 1px solid #b9cbbf !important;
+  border-radius: 12px;
+  box-shadow: inset 0 1px 3px rgba(20, 50, 30, .07);
+  color-scheme: light;
+}
+.ai-composer textarea::placeholder { color: #718078 !important; opacity: 1; }
+.ai-composer textarea:focus { outline: 3px solid rgba(22,131,93,.15); border-color: #16835d !important; }
+.chart-heading-actions { display:flex; align-items:center; gap:12px; flex-wrap:wrap; justify-content:flex-end; }
+.chart-export-tools { display:flex; gap:7px; flex-wrap:wrap; }
+.chart-export-tools .secondary-btn { padding:7px 10px; font-size:11px; }
+.ai-live-chart-tools { display:flex; justify-content:flex-end; margin:10px 0; }
+.sidebar-logo { width:38px; height:38px; object-fit:contain; border-radius:9px; background:#fff; padding:3px; }
+.auth-system-logo { width:74px; height:74px; object-fit:contain; margin:0 auto 12px; display:block; }
+.system-logo-preview { width:120px; height:90px; object-fit:contain; padding:10px; border:1px solid #e1e9e3; border-radius:12px; background:#fff; margin:12px 0; }
+.avatar-image { object-fit:cover; display:block; }
+.profile-edit-row { display:flex; align-items:center; gap:14px; margin:8px 0 16px; }
+.profile-preview { width:76px; height:76px; object-fit:cover; border-radius:50%; border:2px solid #dce9e0; }
+.profile-placeholder { display:grid; place-items:center; background:#e8f4ed; color:#176b4a; font-size:28px; font-weight:800; }
+.file-action { position:relative; display:inline-flex; align-items:center; justify-content:center; cursor:pointer; overflow:hidden; }
+.file-action input { position:absolute; inset:0; opacity:0; cursor:pointer; width:100%; }
+.profile-settings-panel .ec-form { max-width:560px; }
+@media(max-width:700px) { .chart-heading-actions { justify-content:flex-start; } .chart-export-tools .secondary-btn { font-size:10px; padding:6px 8px; } }
