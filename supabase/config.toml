@@ -3,12 +3,3 @@ verify_jwt = true
 
 [functions.eco-admin-create-user]
 verify_jwt = true
-
-[functions.eco-google-form-webhook]
-verify_jwt = false
-
-[functions.eco-review-submission]
-verify_jwt = true
-
-[functions.eco-send-sms]
-verify_jwt = false

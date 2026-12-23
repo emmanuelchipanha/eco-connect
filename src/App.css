@@ -60,7 +60,7 @@
 @media(max-width:650px){.excel-sheet-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.excel-file-label{align-items:flex-start}}
 
 /* AI VSLA Data Analyst */
-.ai-analyst-panel{border:1px solid #dce9e0;background:linear-gradient(145deg,#fff 0%,#fbfdfb 100%)}.ai-welcome{display:flex;align-items:center;gap:15px;padding:8px 0 19px}.ai-orb{width:52px;height:52px;flex:0 0 52px;border-radius:16px;display:grid;place-items:center;background:linear-gradient(145deg,#e7f4eb,#d8ebdf);color:#216b4d;font-size:29px}.ai-welcome h3{font-size:16px;margin:0 0 6px}.ai-welcome p{font-size:11px;line-height:1.7;color:#77867d;margin:0;max-width:700px}.ai-source-card{display:flex;flex-direction:column;gap:5px;padding:13px 15px;border:1px solid #e4ede6;background:#f7faf8;border-radius:10px;margin-bottom:17px}.ai-source-card b{font-size:11px;color:#315b42}.ai-source-card span{font-size:11px;color:#4e6558}.ai-source-card small{font-size:10px;color:#8b9890}.ai-prompt-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:14px 0 18px}.ai-suggestion{display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;border:1px solid #e3ebe5;border-radius:9px;background:#fff;color:#496052;padding:12px;font-size:11px;cursor:pointer}.ai-suggestion:hover{border-color:#8db69a;background:#f8fbf8}.ai-suggestion span{color:#32805a;font-weight:800}.ai-upload{position:relative;display:flex;align-items:center;gap:12px;padding:13px;border:1px dashed #afc9b7;border-radius:10px;background:#f8fbf9;cursor:pointer;margin:12px 0}.ai-upload>span:first-child{display:grid;place-items:center;width:35px;height:35px;border-radius:9px;background:#e6f1e9;color:#26734f;font-size:22px}.ai-upload>span:nth-child(2){display:flex;flex-direction:column;gap:4px}.ai-upload b{font-size:11px;color:#315b42}.ai-upload small{font-size:10px;color:#819087}.ai-upload input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}.ai-composer{display:flex;flex-direction:column;align-items:flex-end;gap:10px;margin-top:17px}.ai-composer textarea{width:100%;resize:vertical;border:1px solid #dce6df;border-radius:10px;padding:13px;font:12px/1.6 'DM Sans',sans-serif;outline:none;background:#ffffff!important;color:#17251d!important;-webkit-text-fill-color:#17251d!important;caret-color:#17251d!important;color-scheme:light}.ai-composer button{min-width:150px}.ai-answer{margin-top:20px;border:1px solid #dce9e0;border-radius:11px;overflow:hidden;background:white}.ai-answer-title{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 15px;background:#f5f9f6;border-bottom:1px solid #e7eee9}.ai-answer-title b{font-size:12px;color:#315b42}.ai-answer-body{padding:17px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;line-height:1.8;color:#43564a}.ai-history-item{padding:12px 0;border-top:1px solid #edf1ee}.ai-history-item b{font-size:11px;color:#315b42}.ai-history-item p{font-size:11px;line-height:1.6;color:#77867d;margin:6px 0 0}@media(max-width:720px){.ai-prompt-grid{grid-template-columns:1fr}.ai-welcome{align-items:flex-start}.ai-answer-title{align-items:flex-start}}
+.ai-analyst-panel{border:1px solid #dce9e0;background:linear-gradient(145deg,#fff 0%,#fbfdfb 100%)}.ai-welcome{display:flex;align-items:center;gap:15px;padding:8px 0 19px}.ai-orb{width:52px;height:52px;flex:0 0 52px;border-radius:16px;display:grid;place-items:center;background:linear-gradient(145deg,#e7f4eb,#d8ebdf);color:#216b4d;font-size:29px}.ai-welcome h3{font-size:16px;margin:0 0 6px}.ai-welcome p{font-size:11px;line-height:1.7;color:#77867d;margin:0;max-width:700px}.ai-source-card{display:flex;flex-direction:column;gap:5px;padding:13px 15px;border:1px solid #e4ede6;background:#f7faf8;border-radius:10px;margin-bottom:17px}.ai-source-card b{font-size:11px;color:#315b42}.ai-source-card span{font-size:11px;color:#4e6558}.ai-source-card small{font-size:10px;color:#8b9890}.ai-prompt-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:14px 0 18px}.ai-suggestion{display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;border:1px solid #e3ebe5;border-radius:9px;background:#fff;color:#496052;padding:12px;font-size:11px;cursor:pointer}.ai-suggestion:hover{border-color:#8db69a;background:#f8fbf8}.ai-suggestion span{color:#32805a;font-weight:800}.ai-upload{position:relative;display:flex;align-items:center;gap:12px;padding:13px;border:1px dashed #afc9b7;border-radius:10px;background:#f8fbf9;cursor:pointer;margin:12px 0}.ai-upload>span:first-child{display:grid;place-items:center;width:35px;height:35px;border-radius:9px;background:#e6f1e9;color:#26734f;font-size:22px}.ai-upload>span:nth-child(2){display:flex;flex-direction:column;gap:4px}.ai-upload b{font-size:11px;color:#315b42}.ai-upload small{font-size:10px;color:#819087}.ai-upload input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}.ai-composer{display:flex;flex-direction:column;align-items:flex-end;gap:10px;margin-top:17px}.ai-composer textarea{width:100%;resize:vertical;border:1px solid #dce6df;border-radius:10px;padding:13px;font:12px/1.6 'DM Sans',sans-serif;outline:none;color:#2b4035}.ai-composer button{min-width:150px}.ai-answer{margin-top:20px;border:1px solid #dce9e0;border-radius:11px;overflow:hidden;background:white}.ai-answer-title{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 15px;background:#f5f9f6;border-bottom:1px solid #e7eee9}.ai-answer-title b{font-size:12px;color:#315b42}.ai-answer-body{padding:17px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;line-height:1.8;color:#43564a}.ai-history-item{padding:12px 0;border-top:1px solid #edf1ee}.ai-history-item b{font-size:11px;color:#315b42}.ai-history-item p{font-size:11px;line-height:1.6;color:#77867d;margin:6px 0 0}@media(max-width:720px){.ai-prompt-grid{grid-template-columns:1fr}.ai-welcome{align-items:flex-start}.ai-answer-title{align-items:flex-start}}
 
 /* Executive analytics and print-ready reports */
 .report-title-block{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:19px 21px;margin:12px 0 14px;border:1px solid #e1ebe4;border-radius:14px;background:linear-gradient(125deg,#f4faf6,#fff 72%)}
@@ -150,3 +150,76 @@ body{background:#f5f8f6;color:var(--eco-ink)}
 .file-action input { position:absolute; inset:0; opacity:0; cursor:pointer; width:100%; }
 .profile-settings-panel .ec-form { max-width:560px; }
 @media(max-width:700px) { .chart-heading-actions { justify-content:flex-start; } .chart-export-tools .secondary-btn { font-size:10px; padding:6px 8px; } }
+/* AI Analyst input readability */
+.ai-composer {
+  background: #ffffff !important;
+  color: #1f2937 !important;
+  border: 1px solid #cbd5e1 !important;
+  caret-color: #1f2937 !important;
+}
+
+.ai-composer::placeholder {
+  color: #64748b !important;
+  opacity: 1 !important;
+}
+
+.ai-composer:focus {
+  background: #ffffff !important;
+  color: #1f2937 !important;
+  border-color: #25845b !important;
+  outline: 2px solid #25845b22;
+}
+
+/* ECO CONNECT profile photos and branding */
+.profile-photo-section {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+  margin: 16px 0;
+}
+
+.profile-photo-large,
+.profile-photo-placeholder {
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.profile-photo-placeholder {
+  display: grid;
+  place-items: center;
+  background: #e8f3ec;
+  color: #176b45;
+  font-size: 25px;
+  font-weight: 700;
+}
+
+.brand-logo-image {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: inherit;
+}
+
+.system-logo-preview {
+  display: block;
+  width: auto;
+  max-width: 180px;
+  max-height: 100px;
+  object-fit: contain;
+  margin: 14px 0;
+  padding: 8px;
+  border: 1px solid #e2e8e4;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.avatar img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
