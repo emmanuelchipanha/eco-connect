@@ -64,3 +64,6 @@ The default model is `openai/gpt-4.1-mini` (verified in the current Vercel AI Ga
 **Privacy:** The live database context contains aggregated statistics only, not member names, phone numbers, emails or bank account numbers. Uploaded workbook analysis is summarized locally and excludes sample records; columns that appear to contain personal identifiers are redacted in category summaries. Do not upload confidential or personally identifying data unless your organisation has approved that processing.
 
 AI analysis is decision support. Verify important calculations against the official workbook/database before making financial or programme decisions.
+
+## Pending review + Google Forms + SMS
+See `ECO_CONNECT_PENDING_GOOGLE_FORMS_SMS_SETUP_SW.md` before deploying. Apply the SQL migration and configure Edge Function secrets/provider before enabling live intake or SMS.
