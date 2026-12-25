@@ -10,8 +10,44 @@ pub fn run() {
         )?;
       }
 
-      // Do not inject a separate logo into the app window.
-      // The existing ECO CONNECT in-app branding remains untouched.
+      // Keep the high-quality executable/desktop icon, but remove the
+      // duplicated application icon from the Windows title bar.
+      #[cfg(target_os = "windows")]
+      {
+        use windows::Win32::{
+          Foundation::{LPARAM, WPARAM},
+          UI::WindowsAndMessaging::{
+            GetWindowLongPtrW, SendMessageW, SetWindowLongPtrW, SetWindowPos,
+            GWL_EXSTYLE, ICON_BIG, ICON_SMALL, SWP_FRAMECHANGED, SWP_NOMOVE,
+            SWP_NOZORDER, SWP_NOSIZE, WM_SETICON, WS_EX_DLGMODALFRAME,
+          },
+        };
+
+        if let Some(window) = app.get_webview_window("main") {
+          let hwnd = window.hwnd()?;
+          unsafe {
+            let style = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+            let _ = SetWindowLongPtrW(
+              hwnd,
+              GWL_EXSTYLE,
+              style | WS_EX_DLGMODALFRAME.0 as isize,
+            );
+            let _ = SendMessageW(hwnd, WM_SETICON, WPARAM(ICON_SMALL as usize), LPARAM(0));
+            let _ = SendMessageW(hwnd, WM_SETICON, WPARAM(ICON_BIG as usize), LPARAM(0));
+            let _ = SetWindowPos(
+              hwnd,
+              None,
+              0,
+              0,
+              0,
+              0,
+              SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED,
+            );
+          }
+        }
+      }
+
+      // Existing in-app branding and logo remain untouched.
       Ok(())
     })
     .run(tauri::generate_context!())
