@@ -22,7 +22,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Apply high-quality desktop icons from uploaded ZIP
+      - name: Apply high-quality desktop icon source
         shell: pwsh
         run: |
           $zip = Get-ChildItem -Path . -Filter 'ECO-CONNECT-HIGH-QUALITY-ICONS*.zip' -File | Select-Object -First 1
@@ -30,19 +30,84 @@ jobs:
           $extract = Join-Path $env:RUNNER_TEMP 'eco-connect-icons'
           Expand-Archive -LiteralPath $zip.FullName -DestinationPath $extract -Force
           $source = Join-Path $extract 'src-tauri/icons'
-          if (-not (Test-Path (Join-Path $source 'icon.ico'))) { throw 'icon.ico is missing from the uploaded archive.' }
           if (-not (Test-Path (Join-Path $source 'icon.png'))) { throw 'icon.png is missing from the uploaded archive.' }
           Copy-Item (Join-Path $source 'icon.png') 'src-tauri/icons/icon.png' -Force
-          Copy-Item (Join-Path $source 'icon.ico') 'src-tauri/icons/icon.ico' -Force
           Copy-Item (Join-Path $source '32x32.png') 'src-tauri/icons/32x32.png' -Force
           Copy-Item (Join-Path $source '128x128.png') 'src-tauri/icons/128x128.png' -Force
           Copy-Item (Join-Path $source '128x128@2x.png') 'src-tauri/icons/128x128@2x.png' -Force
+
+          # Build a genuine multi-resolution Windows ICO from the 512px master PNG.
+          # The uploaded ICO was only 32x32px, which caused blurry desktop/taskbar icons.
+          Add-Type -AssemblyName System.Drawing
+          $masterPath = (Resolve-Path 'src-tauri/icons/icon.png').Path
+          $master = [System.Drawing.Bitmap]::FromFile($masterPath)
+          if ($master.Width -lt 512 -or $master.Height -lt 512) {
+            $master.Dispose()
+            throw "Master icon must be at least 512x512; found $($master.Width)x$($master.Height)."
+          }
+          $sizes = @(256, 128, 64, 48, 32, 24, 16)
+          $pngFrames = @()
+          foreach ($size in $sizes) {
+            $bitmap = New-Object System.Drawing.Bitmap($size, $size, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+            $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+            $graphics.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+            $graphics.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::HighQuality
+            $graphics.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
+            $graphics.Clear([System.Drawing.Color]::Transparent)
+            $graphics.DrawImage($master, 0, 0, $size, $size)
+            $stream = New-Object System.IO.MemoryStream
+            $bitmap.Save($stream, [System.Drawing.Imaging.ImageFormat]::Png)
+            $pngFrames += ,$stream.ToArray()
+            $stream.Dispose()
+            $graphics.Dispose()
+            $bitmap.Dispose()
+          }
+          $master.Dispose()
+
+          $icoPath = (Join-Path (Get-Location) 'src-tauri/icons/icon.ico')
+          $file = [System.IO.File]::Create($icoPath)
+          $writer = New-Object System.IO.BinaryWriter($file)
+          $writer.Write([UInt16]0)
+          $writer.Write([UInt16]1)
+          $writer.Write([UInt16]$sizes.Count)
+          $offset = 6 + (16 * $sizes.Count)
+          for ($i = 0; $i -lt $sizes.Count; $i++) {
+            $size = $sizes[$i]
+            $dimension = if ($size -eq 256) { [byte]0 } else { [byte]$size }
+            $writer.Write($dimension)
+            $writer.Write($dimension)
+            $writer.Write([byte]0)
+            $writer.Write([byte]0)
+            $writer.Write([UInt16]1)
+            $writer.Write([UInt16]32)
+            $writer.Write([UInt32]$pngFrames[$i].Length)
+            $writer.Write([UInt32]$offset)
+            $offset += $pngFrames[$i].Length
+          }
+          foreach ($frame in $pngFrames) { $writer.Write($frame) }
+          $writer.Flush()
+          $writer.Dispose()
+          $file.Dispose()
+
+          # Verify every required Windows icon size is present before compilation.
+          $icoBytes = [System.IO.File]::ReadAllBytes($icoPath)
+          $count = [BitConverter]::ToUInt16($icoBytes, 4)
+          $actualSizes = @()
+          for ($i = 0; $i -lt $count; $i++) {
+            $dimension = $icoBytes[6 + (16 * $i)]
+            $actualSizes += $(if ($dimension -eq 0) { 256 } else { [int]$dimension })
+          }
+          if ($count -ne 7 -or $actualSizes -notcontains 256 -or $actualSizes -notcontains 16 -or $actualSizes -notcontains 32) {
+            throw "Multi-resolution ICO validation failed: $($actualSizes -join ', ')"
+          }
+          Write-Host "Verified multi-resolution Windows ICO: $($actualSizes -join ', ') px"
+
           $configPath = 'src-tauri/tauri.conf.json'
           $config = Get-Content $configPath -Raw | ConvertFrom-Json
-          $config.version = '0.1.1'
+          $config.version = '0.1.2'
           $config.bundle.icon = @('icons/32x32.png','icons/128x128.png','icons/128x128@2x.png','icons/icon.icns','icons/icon.ico','icons/icon.png')
           $config | ConvertTo-Json -Depth 100 | Set-Content $configPath -Encoding utf8
-          Write-Host 'High-quality icons applied. Existing macOS icon and in-app branding are preserved.'
+          Write-Host 'Desktop icon refreshed; in-app logo and branding are not modified.'
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
