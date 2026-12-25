@@ -37,15 +37,13 @@ jobs:
       - name: Install Windows build dependencies
         run: rustup target add x86_64-pc-windows-msvc
 
-      - name: Build ECO CONNECT installer
-        run: npx tauri build
+      - name: Build ECO CONNECT per-user installer
+        run: npx tauri build --bundles nsis
 
       - name: Upload Windows installer
         uses: actions/upload-artifact@v4
         with:
-          name: ECO-CONNECT-Windows-Installer
-          path: |
-            src-tauri/target/release/bundle/nsis/*.exe
-            src-tauri/target/release/bundle/msi/*.msi
+          name: ECO-CONNECT-Windows-Per-User-Installer
+          path: src-tauri/target/release/bundle/nsis/*.exe
           if-no-files-found: error
           retention-days: 14
