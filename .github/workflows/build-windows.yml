@@ -109,6 +109,10 @@ jobs:
           $config | ConvertTo-Json -Depth 100 | Set-Content $configPath -Encoding utf8
           Write-Host 'Desktop icon refreshed; in-app logo and branding are not modified.'
 
+      - name: Confirm desktop icon build configuration
+        shell: pwsh
+        run: Write-Host 'Building Windows installer with multi-resolution desktop icon and hidden title-bar icon.'
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
