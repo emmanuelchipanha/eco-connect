@@ -38,6 +38,9 @@ jobs:
         run: rustup target add x86_64-pc-windows-msvc
 
       - name: Build ECO CONNECT per-user installer
+        env:
+          VITE_SUPABASE_URL: https://mnmyzaoeytzzffvymrcf.supabase.co
+          VITE_SUPABASE_ANON_KEY: sb_publishable_3bK4Or1C-zgUgFQ4hf-xjA_ReixdB8G
         run: npx tauri build --bundles nsis
 
       - name: Upload Windows installer
