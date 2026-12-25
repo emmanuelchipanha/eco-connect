@@ -1,3 +1,5 @@
+use tauri::Manager;
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
   tauri::Builder::default()
@@ -32,8 +34,18 @@ pub fn run() {
               GWL_EXSTYLE,
               style | WS_EX_DLGMODALFRAME.0 as isize,
             );
-            let _ = SendMessageW(hwnd, WM_SETICON, WPARAM(ICON_SMALL as usize), LPARAM(0));
-            let _ = SendMessageW(hwnd, WM_SETICON, WPARAM(ICON_BIG as usize), LPARAM(0));
+            let _ = SendMessageW(
+              hwnd,
+              WM_SETICON,
+              Some(WPARAM(ICON_SMALL as usize)),
+              Some(LPARAM(0)),
+            );
+            let _ = SendMessageW(
+              hwnd,
+              WM_SETICON,
+              Some(WPARAM(ICON_BIG as usize)),
+              Some(LPARAM(0)),
+            );
             let _ = SetWindowPos(
               hwnd,
               None,
