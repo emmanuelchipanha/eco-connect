@@ -1,5 +1,3 @@
-use tauri::Manager;
-
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
   tauri::Builder::default()
@@ -12,14 +10,8 @@ pub fn run() {
         )?;
       }
 
-      // Apply the bundled high-quality app icon to the native desktop window.
-      // The ECO CONNECT in-app logo remains unchanged.
-      #[cfg(desktop)]
-      if let Some(window) = app.get_webview_window("main") {
-        let window_icon = tauri::image::Image::from_app_icon_resource(128)?;
-        window.set_icon(window_icon)?;
-      }
-
+      // Do not inject a separate logo into the app window.
+      // The existing ECO CONNECT in-app branding remains untouched.
       Ok(())
     })
     .run(tauri::generate_context!())
