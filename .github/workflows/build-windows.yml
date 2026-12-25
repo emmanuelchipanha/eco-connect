@@ -13,14 +13,36 @@ on:
       - 'index.html'
       - 'vite.config.*'
       - '.github/workflows/build-windows.yml'
+      - 'ECO-CONNECT-HIGH-QUALITY-ICONS*.zip'
 
 jobs:
   build-windows:
     runs-on: windows-latest
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Apply high-quality desktop icons from uploaded ZIP
+        shell: pwsh
+        run: |
+          $zip = Get-ChildItem -Path . -Filter 'ECO-CONNECT-HIGH-QUALITY-ICONS*.zip' -File | Select-Object -First 1
+          if (-not $zip) { throw 'High-quality icon ZIP was not found in repository root.' }
+          $extract = Join-Path $env:RUNNER_TEMP 'eco-connect-icons'
+          Expand-Archive -LiteralPath $zip.FullName -DestinationPath $extract -Force
+          $source = Join-Path $extract 'src-tauri/icons'
+          if (-not (Test-Path (Join-Path $source 'icon.ico'))) { throw 'icon.ico is missing from the uploaded archive.' }
+          if (-not (Test-Path (Join-Path $source 'icon.png'))) { throw 'icon.png is missing from the uploaded archive.' }
+          Copy-Item (Join-Path $source 'icon.png') 'src-tauri/icons/icon.png' -Force
+          Copy-Item (Join-Path $source 'icon.ico') 'src-tauri/icons/icon.ico' -Force
+          Copy-Item (Join-Path $source '32x32.png') 'src-tauri/icons/32x32.png' -Force
+          Copy-Item (Join-Path $source '128x128.png') 'src-tauri/icons/128x128.png' -Force
+          Copy-Item (Join-Path $source '128x128@2x.png') 'src-tauri/icons/128x128@2x.png' -Force
+          $configPath = 'src-tauri/tauri.conf.json'
+          $config = Get-Content $configPath -Raw | ConvertFrom-Json
+          $config.version = '0.1.1'
+          $config.bundle.icon = @('icons/32x32.png','icons/128x128.png','icons/128x128@2x.png','icons/icon.icns','icons/icon.ico','icons/icon.png')
+          $config | ConvertTo-Json -Depth 100 | Set-Content $configPath -Encoding utf8
+          Write-Host 'High-quality icons applied. Existing macOS icon and in-app branding are preserved.'
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
