@@ -9,6 +9,16 @@ pub fn run() {
             .build(),
         )?;
       }
+
+      // Apply the same high-quality desktop icon to the native window title bar.
+      // This does not change the logo displayed inside the ECO CONNECT interface.
+      #[cfg(desktop)]
+      if let Some(window) = app.get_webview_window("main") {
+        let window_icon =
+          tauri::image::Image::from_bytes(include_bytes!("../icons/128x128.png"))?;
+        window.set_icon(window_icon)?;
+      }
+
       Ok(())
     })
     .run(tauri::generate_context!())
