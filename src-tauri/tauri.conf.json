@@ -47,7 +47,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDNBMUUzRjQ4MjJEMkQ0NDgKUldSSTFOSWlTRDhlT280RzhiN1BNQ2NtYmlSMXpGUnB4M2NOQVNqTzNlRTVLM0ZGVHRsTkVWaVcK",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDQzNDIyQzlGMDcwN0RCOUMKUldTYzJ3Y0hueXhDUXpUSGVCMC91MmFQWEJXRG1HT3BLQllRQlE2eFFGY2FjOU9FMndYQ3BIOGgK",
       "endpoints": [
         "https://github.com/emmanuelchipanha/eco-connect/releases/latest/download/latest.json"
       ],
