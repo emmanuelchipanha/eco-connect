@@ -18,9 +18,8 @@ begin
   end if;
 
   if p_role not in (
-    'PROJECT_MANAGER','WCS_STAFF','COORDINATOR',
-    'GROUP_LEADER','GROUP_TREASURER','GROUP_SECRETARY',
-    'BANK_REPRESENTATIVE','MEMBER'
+    'COORDINATOR','GROUP_LEADER','GROUP_TREASURER',
+    'GROUP_SECRETARY','BANK_REPRESENTATIVE'
   ) then
     raise exception 'Invalid role';
   end if;
@@ -33,8 +32,7 @@ begin
   if not found then raise exception 'Signup request not found'; end if;
   if v_request.status <> 'PENDING' then raise exception 'Request is no longer pending'; end if;
 
-  if p_role in ('COORDINATOR','GROUP_LEADER','GROUP_TREASURER','GROUP_SECRETARY','BANK_REPRESENTATIVE')
-     and coalesce(array_length(p_group_ids,1),0) = 0 then
+  if coalesce(array_length(p_group_ids,1),0) = 0 then
     raise exception 'Select at least one group for this role';
   end if;
 
@@ -54,8 +52,7 @@ begin
     p_role, true, v_request.requested_position, v_request.phone_number
   );
 
-  if p_role not in ('PROJECT_MANAGER','WCS_STAFF') then
-    insert into public.eco_user_group_access(
+  insert into public.eco_user_group_access(
       user_id, group_id, can_view, can_register_members,
       can_record_deposits, can_record_loans, can_edit_transactions,
       can_manage_sms, can_confirm_group_loan
@@ -68,7 +65,6 @@ begin
       false,
       false
     from unnest(coalesce(p_group_ids,'{}'::uuid[])) gid;
-  end if;
 
   update public.eco_signup_requests
   set status = 'APPROVED',
