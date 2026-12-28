@@ -224,192 +224,236 @@ body{background:#f5f8f6;color:var(--eco-ink)}
   object-fit: cover;
 }
 
-/* Chart refinement: square bar corners and sharper, higher-contrast rendering */
-.savings-bar,
-.bar-fill,
-.monthly-report-bars i,
-.report-bar-track i,
-.workbook-track i,
-.ai-live-months i,
-.ai-live-months em {
-  border-radius: 0 !important;
-  rx: 0 !important;
-  shape-rendering: geometricPrecision;
+/* ECO CONNECT — unified high-clarity chart system */
+:root {
+  --chart-ink: #172b22;
+  --chart-muted: #52665b;
+  --chart-grid: #dce5df;
+  --chart-axis: #718278;
+  --chart-green: #087f5b;
+  --chart-green-dark: #07583f;
+  --chart-blue: #2563eb;
+  --chart-amber: #d97706;
+  --chart-track: #e9efeb;
+  --chart-panel-border: #d8e2dc;
 }
-
-.savings-svg,
-.trend-chart,
-.chart-panel svg {
-  shape-rendering: geometricPrecision;
-  text-rendering: geometricPrecision;
-}
-
-.savings-bar {
-  filter: drop-shadow(0 2px 3px rgba(18, 76, 49, .20)) !important;
-}
-
-.savings-bar:hover {
-  filter: drop-shadow(0 3px 5px rgba(18, 76, 49, .28)) !important;
-  opacity: 1 !important;
-}
-
-.bar-value {
-  fill: #244b35 !important;
-  font-weight: 800;
-}
-
-.bar-label {
-  fill: #405b4b !important;
-  font-weight: 650;
-}
-
-.monthly-deposit-bar {
-  background: linear-gradient(180deg, #45a879 0%, #17633f 100%) !important;
-}
-
-.monthly-loan-bar {
-  background: linear-gradient(180deg, #efb24f 0%, #b96b12 100%) !important;
-}
-
-.report-bar-track i {
-  background: linear-gradient(90deg, #259b67 0%, #0e5938 100%) !important;
-}
-
-.workbook-track i {
-  background: linear-gradient(90deg, #2cae78 0%, #0c5737 100%) !important;
-}
-
-.ai-live-months i {
-  border-radius: 0 !important;
-}
-
-.ai-live-months em {
-  border-radius: 0 !important;
-}
-
-
-/* High-definition chart palette: saturated colors, strong contrast, crisp data marks */
 .chart-panel,
 .report-chart-panel,
 .workbook-dashboard-panel {
-  background: #ffffff !important;
-  border-color: #d4dfd8 !important;
-  box-shadow: 0 8px 24px rgba(15, 35, 26, .09) !important;
+  min-width: 0;
+  background: #fff !important;
+  border: 1px solid var(--chart-panel-border) !important;
+  box-shadow: 0 2px 8px rgba(20, 45, 32, .045) !important;
 }
 .chart-panel .panel-heading h3,
 .report-chart-panel .panel-heading h3,
 .workbook-dashboard-panel .panel-heading h3 {
-  color: #102b20 !important;
+  color: var(--chart-ink) !important;
   font-weight: 800 !important;
+  letter-spacing: -.2px;
 }
 .chart-panel .panel-heading p,
 .report-chart-panel .panel-heading p {
-  color: #53665b !important;
+  color: var(--chart-muted) !important;
 }
+.chart-tag {
+  color: var(--chart-green-dark) !important;
+  background: #e8f4ee !important;
+  border: 1px solid #c9e2d4 !important;
+}
+.svg-chart-wrap,
+.trend-chart-wrap {
+  width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: #b7c8bd transparent;
+}
+.savings-svg,
+.trend-chart {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  text-rendering: geometricPrecision;
+}
+.savings-svg { min-width: 560px; }
+.trend-chart { min-width: 560px; }
 .chart-gridline {
-  stroke: #d4ded8 !important;
-  stroke-width: 1.25 !important;
+  stroke: var(--chart-grid) !important;
+  stroke-width: 1 !important;
   stroke-dasharray: 2 4 !important;
+  vector-effect: non-scaling-stroke;
 }
 .chart-axis {
-  stroke: #71857a !important;
-  stroke-width: 1.8 !important;
-}
-.savings-svg #ecoSavingsGradient stop:first-child {
-  stop-color: #00a968 !important;
-}
-.savings-svg #ecoSavingsGradient stop:last-child {
-  stop-color: #005c38 !important;
+  stroke: var(--chart-axis) !important;
+  stroke-width: 1.25 !important;
+  vector-effect: non-scaling-stroke;
 }
 .savings-bar {
-  fill: url(#ecoSavingsGradient) !important;
-  stroke: #004d30 !important;
-  stroke-width: .8px !important;
-  filter: drop-shadow(0 3px 3px rgba(0, 55, 34, .28)) !important;
+  fill: var(--chart-green) !important;
+  stroke: var(--chart-green-dark) !important;
+  stroke-width: .65 !important;
+  filter: none !important;
   opacity: 1 !important;
+  shape-rendering: geometricPrecision;
+  transition: fill .16s ease;
 }
-.savings-bar:hover {
-  filter: drop-shadow(0 5px 6px rgba(0, 55, 34, .36)) !important;
-  opacity: 1 !important;
-}
+.savings-bar:hover { fill: #0a684d !important; filter: none !important; }
 .bar-value {
-  fill: #102b20 !important;
-  font-size: 12px !important;
-  font-weight: 900 !important;
+  fill: var(--chart-ink) !important;
+  font-size: 11px !important;
+  font-weight: 800 !important;
   paint-order: stroke;
   stroke: #fff;
-  stroke-width: 2.5px;
+  stroke-width: 3px;
   stroke-linejoin: round;
 }
 .bar-label {
-  fill: #263d32 !important;
-  font-size: 11px !important;
-  font-weight: 800 !important;
+  fill: var(--chart-muted) !important;
+  font-size: 10.5px !important;
+  font-weight: 700 !important;
 }
-.trend-deposit-line {
-  stroke: #008c58 !important;
-  stroke-width: 4.5 !important;
-  filter: drop-shadow(0 2px 2px rgba(0, 90, 55, .28)) !important;
-}
+.trend-deposit-line,
 .trend-loan-line {
-  stroke: #1769c2 !important;
-  stroke-width: 4.5 !important;
-  filter: drop-shadow(0 2px 2px rgba(23, 105, 194, .22)) !important;
+  fill: none !important;
+  stroke-width: 3 !important;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: none !important;
+  vector-effect: non-scaling-stroke;
 }
+.trend-deposit-line { stroke: var(--chart-green) !important; }
+.trend-loan-line { stroke: var(--chart-blue) !important; }
 .trend-deposit-dot {
-  fill: #00a968 !important;
-  stroke: #ffffff !important;
+  fill: var(--chart-green) !important;
+  stroke: #fff !important;
   stroke-width: 2.5 !important;
+  vector-effect: non-scaling-stroke;
 }
 .trend-loan-dot {
-  fill: #1769c2 !important;
-  stroke: #ffffff !important;
+  fill: var(--chart-blue) !important;
+  stroke: #fff !important;
   stroke-width: 2.5 !important;
+  vector-effect: non-scaling-stroke;
 }
 .trend-month-label {
-  fill: #33483d !important;
-  font-size: 12px !important;
-  font-weight: 800 !important;
+  fill: var(--chart-muted) !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
 }
+.trend-legend,
+.monthly-chart-legend,
+.gender-legend,
+.finance-row>div:first-child {
+  color: var(--chart-muted) !important;
+  font-weight: 650 !important;
+}
+.donut-track { stroke: #e5ece7 !important; }
+.donut-women { stroke: var(--chart-green) !important; stroke-linecap: butt !important; }
+.donut-men { stroke: var(--chart-blue) !important; stroke-linecap: butt !important; }
+.donut-total strong { color: var(--chart-ink) !important; }
+.donut-total span { color: var(--chart-muted) !important; }
 .finance-track,
 .report-bar-track,
 .workbook-track,
 .ai-live-bar>i {
-  background: #e1e8e3 !important;
-  border: 1px solid #cbd7cf !important;
-  box-shadow: inset 0 1px 2px rgba(10, 30, 20, .12) !important;
+  height: 11px;
+  background: var(--chart-track) !important;
+  border: 1px solid #d6e0d9 !important;
+  border-radius: 2px !important;
+  box-shadow: none !important;
+  overflow: hidden;
+}
+.finance-track i,
+.report-bar-track i,
+.workbook-track i,
+.ai-live-bar em {
+  display: block;
+  height: 100%;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  transition: width .22s ease;
 }
 .finance-loans {
-  background: linear-gradient(90deg, #1685d4 0%, #07549a 100%) !important;
-  box-shadow: 0 2px 7px rgba(7, 84, 154, .30) !important;
+  background: var(--chart-blue) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
 }
-.finance-repayments,
-.monthly-loan-bar {
-  background: linear-gradient(180deg, #ffc247 0%, #d47700 100%) !important;
-  box-shadow: 0 2px 7px rgba(174, 91, 0, .26) !important;
+.finance-repayments {
+  background: var(--chart-amber) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
 }
-.monthly-deposit-bar,
 .report-bar-track i,
 .workbook-track i,
 .ai-live-bar em,
+.monthly-deposit-bar,
 .ai-live-months i:first-of-type em {
-  background: linear-gradient(180deg, #00c77b 0%, #007746 100%) !important;
-  box-shadow: 0 2px 7px rgba(0, 92, 55, .30) !important;
+  background: var(--chart-green) !important;
+  box-shadow: none !important;
+}
+.monthly-loan-bar,
+.ai-live-months i:last-of-type em {
+  background: var(--chart-blue) !important;
+  box-shadow: none !important;
+}
+.bar-track {
+  background: var(--chart-track) !important;
+  border: 1px solid #d6e0d9;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+.bar-fill {
+  background: var(--chart-green) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+.monthly-report-bars {
+  align-items: flex-end;
 }
 .monthly-report-bars i,
+.monthly-report-bars i *,
 .ai-live-months i,
-.ai-live-months em,
-.report-bar-track i,
-.workbook-track i {
+.ai-live-months em {
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+.monthly-report-bars i {
+  background: var(--chart-green) !important;
+}
+.monthly-report-bars i.monthly-loan-bar { background: var(--chart-blue) !important; }
+.ai-live-months i {
+  background: #e8efea !important;
   border-radius: 0 !important;
 }
-.monthly-chart-legend span,
-.trend-legend span,
-.gender-legend,
-.finance-row>div:first-child {
-  color: #34483d !important;
-  font-weight: 700 !important;
+.ai-live-months i:first-of-type em { background: var(--chart-green) !important; }
+.ai-live-months i:last-of-type em { background: var(--chart-blue) !important; }
+.quick-finance>div {
+  border-color: var(--chart-panel-border) !important;
+  background: #fbfdfb !important;
 }
-.donut-track { stroke: #e2e8e4 !important; }
-.donut-women { stroke: #00a968 !important; }
-.donut-men { stroke: #1769c2 !important; }
+.quick-finance strong,
+.finance-row b { color: var(--chart-ink) !important; }
+.chart-panel svg *,
+.report-chart-panel svg *,
+.workbook-dashboard-panel svg * {
+  vector-effect: non-scaling-stroke;
+}
+@media (max-width: 760px) {
+  .savings-svg,
+  .trend-chart { min-width: 540px; }
+  .chart-panel,
+  .report-chart-panel,
+  .workbook-dashboard-panel { overflow: hidden; }
+}
+@media print {
+  .chart-panel,
+  .report-chart-panel,
+  .workbook-dashboard-panel {
+    box-shadow: none !important;
+    border: 1px solid #aebbb2 !important;
+    break-inside: avoid;
+  }
+}
