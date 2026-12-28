@@ -3,10 +3,10 @@ name: Verify ECO CONNECT Windows desktop package
 on:
   pull_request:
     branches:
-      - feature/pwa-update-prompt
+      - main
   push:
     branches:
-      - feature/in-app-desktop-updater-clean
+      - feature/desktop-updater-production
   workflow_dispatch:
 
 permissions:
