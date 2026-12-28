@@ -18,7 +18,7 @@ begin
   end if;
 
   if p_role not in (
-    'COORDINATOR','GROUP_LEADER','GROUP_TREASURER',
+    'COORDINATOR','WCS_STAFF','GROUP_LEADER','GROUP_TREASURER',
     'GROUP_SECRETARY','BANK_REPRESENTATIVE'
   ) then
     raise exception 'Invalid role';
@@ -32,8 +32,14 @@ begin
   if not found then raise exception 'Signup request not found'; end if;
   if v_request.status <> 'PENDING' then raise exception 'Request is no longer pending'; end if;
 
-  if coalesce(array_length(p_group_ids,1),0) = 0 then
+  if p_role not in ('WCS_STAFF','COORDINATOR')
+     and coalesce(array_length(p_group_ids,1),0) = 0 then
     raise exception 'Select at least one group for this role';
+  end if;
+
+  if p_role in ('WCS_STAFF','COORDINATOR')
+     and coalesce(array_length(p_group_ids,1),0) > 0 then
+    raise exception 'Global staff roles must not be assigned to a group';
   end if;
 
   if exists (
@@ -52,19 +58,21 @@ begin
     p_role, true, v_request.requested_position, v_request.phone_number
   );
 
-  insert into public.eco_user_group_access(
-      user_id, group_id, can_view, can_register_members,
-      can_record_deposits, can_record_loans, can_edit_transactions,
-      can_manage_sms, can_confirm_group_loan
-    )
-    select v_request.user_id, gid, true,
-      (p_role in ('GROUP_LEADER','GROUP_SECRETARY')),
-      (p_role = 'GROUP_TREASURER'),
-      (p_role = 'GROUP_TREASURER'),
-      p_can_edit_transactions,
-      (p_role in ('GROUP_SECRETARY','GROUP_TREASURER')),
-      (p_role in ('GROUP_LEADER','GROUP_SECRETARY','GROUP_TREASURER'))
-    from unnest(coalesce(p_group_ids,'{}'::uuid[])) gid;
+  if p_role not in ('WCS_STAFF','COORDINATOR') then
+    insert into public.eco_user_group_access(
+        user_id, group_id, can_view, can_register_members,
+        can_record_deposits, can_record_loans, can_edit_transactions,
+        can_manage_sms, can_confirm_group_loan
+      )
+      select v_request.user_id, gid, true,
+        (p_role in ('GROUP_LEADER','GROUP_SECRETARY')),
+        (p_role = 'GROUP_TREASURER'),
+        (p_role = 'GROUP_TREASURER'),
+        p_can_edit_transactions,
+        (p_role in ('GROUP_SECRETARY','GROUP_TREASURER')),
+        (p_role in ('GROUP_LEADER','GROUP_SECRETARY','GROUP_TREASURER'))
+      from unnest(coalesce(p_group_ids,'{}'::uuid[])) gid;
+  end if;
 
   update public.eco_signup_requests
   set status = 'APPROVED',
