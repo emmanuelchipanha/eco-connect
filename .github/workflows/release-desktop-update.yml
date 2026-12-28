@@ -44,13 +44,16 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         shell: pwsh
         run: |
-          # GitHub Secrets may contain copied line breaks/spaces; remove whitespace
-          # before Tauri decodes the Base64 minisign key. Never print the key.
-          $key = $env:TAURI_SIGNING_PRIVATE_KEY -replace '\s', ''
+          # Preserve the complete two-line minisign key exactly as stored in the secret.
+          # Validate its structure without printing or modifying the private key.
+          $key = $env:TAURI_SIGNING_PRIVATE_KEY
           if ([string]::IsNullOrWhiteSpace($key)) { throw 'TAURI_SIGNING_PRIVATE_KEY is empty.' }
-          try { [void][Convert]::FromBase64String($key) }
-          catch { throw 'TAURI_SIGNING_PRIVATE_KEY is not valid Base64 after whitespace cleanup. Update the repository secret securely.' }
-          $env:TAURI_SIGNING_PRIVATE_KEY = $key
+          $lines = $key -split '\r?\n'
+          if ($lines.Count -lt 2 -or -not $lines[0].StartsWith('untrusted comment:')) {
+            throw 'TAURI_SIGNING_PRIVATE_KEY must contain the complete key file, including its untrusted comment line.'
+          }
+          try { [void][Convert]::FromBase64String($lines[1].Trim()) }
+          catch { throw 'The private key payload is not valid Base64. Store the complete key file in TAURI_SIGNING_PRIVATE_KEY.' }
           npx tauri build --bundles nsis
 
       - name: Create updater manifest
