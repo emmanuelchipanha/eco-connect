@@ -62,8 +62,8 @@ begin
       (p_role = 'GROUP_TREASURER'),
       (p_role = 'GROUP_TREASURER'),
       p_can_edit_transactions,
-      false,
-      false
+      (p_role in ('GROUP_SECRETARY','GROUP_TREASURER')),
+      (p_role in ('GROUP_LEADER','GROUP_SECRETARY','GROUP_TREASURER'))
     from unnest(coalesce(p_group_ids,'{}'::uuid[])) gid;
 
   update public.eco_signup_requests
