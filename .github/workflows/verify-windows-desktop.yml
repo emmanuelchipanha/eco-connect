@@ -1,0 +1,36 @@
+name: Verify ECO CONNECT Windows desktop package
+
+on:
+  push:
+    branches:
+      - feature/in-app-desktop-updater
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-package:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install frontend dependencies
+        run: npm ci
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Verify Tauri Windows build (unsigned test package)
+        shell: pwsh
+        env:
+          VITE_SUPABASE_URL: https://mnmyzaoeytzzffvymrcf.supabase.co
+          VITE_SUPABASE_ANON_KEY: sb_publishable_3bK4Or1C-zgUgFQ4hf-xjA_ReixdB8G
+        run: |
+          $path = 'src-tauri/tauri.conf.json'
+          $config = Get-Content $path -Raw | ConvertFrom-Json
+          $config.bundle.createUpdaterArtifacts = $false
+          $config | ConvertTo-Json -Depth 100 | Set-Content $path -Encoding utf8
+          npx tauri build --bundles nsis
