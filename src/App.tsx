@@ -283,15 +283,45 @@ useEffect(() => {
   if(!normalizedEmail)throw new Error(t('Weka barua pepe yako.','Enter your email address.'));
   sessionStorage.setItem('eco-signup-pending','1');
   sessionStorage.setItem('eco-signup-details',JSON.stringify({email:normalizedEmail,signup}));
-  const {error}=await supabase.auth.signInWithOtp({
+
+  // Use Supabase signUp rather than signInWithOtp. Supabase deliberately
+  // returns an obfuscated response for an existing confirmed email, so the
+  // app can avoid sending a sign-in link to an existing account.
+  // A temporary password is replaced by the applicant after email confirmation.
+  const temporaryPassword = Array.from(crypto.getRandomValues(new Uint8Array(32)))
+    .map(value => value.toString(16).padStart(2,'0')).join('');
+  const {data,error}=await supabase.auth.signUp({
    email:normalizedEmail,
+   password:temporaryPassword,
    options:{
-    shouldCreateUser:true,
     emailRedirectTo:window.location.origin+'/?signup=1',
-    data:{display_name:signup.display_name.trim()}
+    data:{
+     display_name:signup.display_name.trim(),
+     signup_phone_number:signup.phone_number.trim(),
+     signup_requested_position:signup.requested_position,
+     signup_requested_group:signup.requested_group.trim(),
+     signup_applicant_notes:signup.applicant_notes.trim()
+    }
    }
   });
   if(error)throw error;
+
+  // Existing confirmed accounts are intentionally obfuscated by Supabase.
+  // A newly created account is returned with a user id and confirmation_at empty.
+  const createdAt = data.user?.created_at ? Date.parse(data.user.created_at) : NaN;
+  const confirmedAt = data.user?.confirmed_at || data.user?.email_confirmed_at;
+  const startedAt = Number(sessionStorage.getItem('eco-signup-started-at')||0);
+  const appearsNew = !!data.user?.id && !confirmedAt
+    && Number.isFinite(createdAt) && createdAt >= startedAt - 120000;
+  if(!appearsNew){
+   sessionStorage.removeItem('eco-signup-pending');
+   sessionStorage.removeItem('eco-signup-details');
+   sessionStorage.removeItem('eco-signup-started-at');
+   throw new Error(t(
+    'Akaunti yenye email hii tayari ipo. Tafadhali rudi kwenye ukurasa wa kuingia na utumie nywila yako.',
+    'An account with this email already exists. Please return to sign in and use your password.'
+   ));
+  }
  }
  async function startSignup(e:FormEvent){
   e.preventDefault(); setBusy(true); setMsg('');
