@@ -1,9 +1,12 @@
 name: Verify ECO CONNECT Windows desktop package
 
 on:
+  pull_request:
+    branches:
+      - feature/pwa-update-prompt
   push:
     branches:
-      - feature/in-app-desktop-updater
+      - feature/in-app-desktop-updater-clean
   workflow_dispatch:
 
 permissions:
@@ -27,7 +30,7 @@ jobs:
         shell: pwsh
         env:
           VITE_SUPABASE_URL: https://mnmyzaoeytzzffvymrcf.supabase.co
-          VITE_SUPABASE_ANON_KEY: sb_publishable_3bK4Or1C-zgUgFQ4hf-xjA_ReixdB8G
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
         run: |
           $path = 'src-tauri/tauri.conf.json'
           $config = Get-Content $path -Raw | ConvertFrom-Json
