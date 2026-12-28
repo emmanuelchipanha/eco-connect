@@ -42,7 +42,16 @@ jobs:
           VITE_SUPABASE_ANON_KEY: sb_publishable_3bK4Or1C-zgUgFQ4hf-xjA_ReixdB8G
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        run: npx tauri build --bundles nsis
+        shell: pwsh
+        run: |
+          # GitHub Secrets may contain copied line breaks/spaces; remove whitespace
+          # before Tauri decodes the Base64 minisign key. Never print the key.
+          $key = $env:TAURI_SIGNING_PRIVATE_KEY -replace '\s', ''
+          if ([string]::IsNullOrWhiteSpace($key)) { throw 'TAURI_SIGNING_PRIVATE_KEY is empty.' }
+          try { [void][Convert]::FromBase64String($key) }
+          catch { throw 'TAURI_SIGNING_PRIVATE_KEY is not valid Base64 after whitespace cleanup. Update the repository secret securely.' }
+          $env:TAURI_SIGNING_PRIVATE_KEY = $key
+          npx tauri build --bundles nsis
 
       - name: Create updater manifest
         shell: pwsh
