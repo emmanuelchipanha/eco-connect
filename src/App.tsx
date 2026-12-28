@@ -320,10 +320,9 @@ useEffect(() => {
    sessionStorage.removeItem('eco-signup-pending');
    sessionStorage.removeItem('eco-signup-details');
    sessionStorage.removeItem('eco-signup-started-at');
-   throw new Error(t(
-    'Akaunti yenye email hii tayari ipo. Tafadhali rudi kwenye ukurasa wa kuingia na utumie nywila yako.',
-    'An account with this email already exists. Please return to sign in and use your password.'
-   ));
+   throw new Error(
+    'Kiswahili: Akaunti yenye barua pepe hii tayari ipo. Tafadhali rudi kwenye ukurasa wa kuingia na utumie nywila yako.\n\nEnglish: An account with this email already exists. Please return to the sign-in page and use your password.'
+   );
   }
  }
  async function startSignup(e:FormEvent){
