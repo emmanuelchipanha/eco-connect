@@ -64,10 +64,22 @@ export default function App(){
   setMsg('');
 
   try {
-    const results = await Promise.all([
-      supabase.from('eco_profiles').select('*')
-        .eq('user_id', session.user.id).maybeSingle(),
+    // Verify the user's active profile before requesting any operational data.
+    const p = await supabase.from('eco_profiles').select('*')
+      .eq('user_id', session.user.id).maybeSingle();
 
+    if (p.error) throw p.error;
+    if (!p.data || p.data.is_active !== true) {
+      setProfile(p.data as Profile | null);
+      setGroups([]); setMembers([]); setGroupAccess([]);
+      setTransactions([]); setLoans([]); setApplications([]); setApprovals([]);
+      setSmsRows([]); setBankAccounts([]); setBankRows([]); setMaster([]);
+      if (!p.data) setMsg(t('Ombi lako halijakubaliwa bado, au wasifu haujapatikana.','Your application is pending approval, or your profile is not available.'));
+      else setMsg(t('Akaunti hii haijawezeshwa. Wasiliana na msimamizi.','This account is not active. Contact the administrator.'));
+      return;
+    }
+
+    const results = await Promise.all([
       supabase.from('eco_groups').select('*').order('group_name'),
 
       supabase.from('eco_members').select('*')
@@ -95,23 +107,11 @@ export default function App(){
       supabase.from('eco_master_data_current').select('*').limit(3000)
     ]);
 
-    const [p, g, m, tx, l, a, ap, sms, ba, bt, ma] = results;
+    const [g, m, tx, l, a, ap, sms, ba, bt, ma] = results;
 
-    if (p.error) {
-      setProfile(null);
-      setMsg(t('Imeshindikana kusoma wasifu: ', 'Could not load profile: ') + p.error.message);
-    } else if (!p.data) {
-      setProfile(null);
-      setMsg(t('Wasifu wa akaunti hii haupatikani.', 'This account profile was not found.'));
-    } else {
-      setProfile(p.data as Profile);
-      setProfileName(p.data.display_name||'');
-      setProfilePhone(String(p.data.phone_number||''));
-
-      if (p.data && !p.data.is_active) {
-        setMsg(t('Akaunti hii imesitishwa.', 'This account is inactive.'));
-      }
-    }
+    setProfile(p.data as Profile);
+    setProfileName(p.data.display_name||'');
+    setProfilePhone(String(p.data.phone_number||''));
 
     const errors = [g, m, tx, l, a, ap, sms, ba, bt, ma]
   .filter(result => result != null && result.error);
