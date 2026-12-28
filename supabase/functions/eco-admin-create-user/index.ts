@@ -16,6 +16,14 @@ const titleRole: Record<string, string> = {
   'Group Leader': 'GROUP_LEADER',
   'Group Secretary': 'GROUP_SECRETARY',
   'Group Treasurer': 'GROUP_TREASURER',
+  'Bank Representative': 'BANK_REPRESENTATIVE',
+};
+const globalRoles = ['WCS_STAFF', 'COORDINATOR'];
+const memberRoles = ['GROUP_LEADER', 'GROUP_SECRETARY', 'GROUP_TREASURER'];
+const groupRoles = [...memberRoles, 'BANK_REPRESENTATIVE'];
+const globalJobTitles: Record<string, string[]> = {
+  WCS_STAFF: ['Marine Research Assistant', 'Project Officer', 'Finance Officer', 'M&E Officer', 'Field Officer', 'Other'],
+  COORDINATOR: ['Project Coordinator', 'MCA Coordinator', 'Livelihood Coordinator'],
 };
 
 const permissions: Record<string, Record<string, boolean>> = {
@@ -33,6 +41,11 @@ const permissions: Record<string, Record<string, boolean>> = {
     can_view: true, can_register_members: false, can_record_deposits: true,
     can_record_loans: true, can_edit_transactions: true, can_manage_sms: true,
     can_confirm_group_loan: true,
+  },
+  BANK_REPRESENTATIVE: {
+    can_view: true, can_register_members: false, can_record_deposits: false,
+    can_record_loans: false, can_edit_transactions: false, can_manage_sms: false,
+    can_confirm_group_loan: false,
   },
 };
 
@@ -80,31 +93,54 @@ Deno.serve(async (req) => {
     if (!displayName || displayName.length > 160) return json({ error: 'Enter a valid full name (maximum 160 characters).' }, 400);
     if (!jobTitle || jobTitle.length > 120) return json({ error: 'Select a valid job title.' }, 400);
 
-    const isWcs = role === 'WCS_STAFF';
-    if (!isWcs && !['GROUP_LEADER', 'GROUP_SECRETARY', 'GROUP_TREASURER'].includes(role)) {
-      return json({ error: 'Only Group Leader or WCS Staff accounts can be created here.' }, 400);
+    const isGlobal = globalRoles.includes(role);
+    if (!isGlobal && !groupRoles.includes(role)) {
+      return json({ error: 'Choose a supported account role.', code: 'INVALID_ROLE' }, 400);
     }
-    if (!isWcs && titleRole[jobTitle] !== role) return json({ error: 'The selected job title does not match the account role.' }, 400);
-    if (!isWcs && (!memberId || groupIds.length !== 1)) return json({ error: 'Select one active group member for this group leadership account.' }, 400);
-    if (isWcs && groupIds.length) return json({ error: 'WCS Staff accounts do not need group assignments.' }, 400);
+    if (isGlobal) {
+      if (!globalJobTitles[role]?.includes(jobTitle)) {
+        return json({ error: 'The selected job title does not match the account role.', code: 'INVALID_JOB_TITLE' }, 400);
+      }
+      if (groupIds.length || memberId) return json({ error: 'Global staff accounts must not be assigned to a member or group.', code: 'INVALID_ASSIGNMENT' }, 400);
+    } else {
+      if (titleRole[jobTitle] !== role) {
+        return json({ error: 'The selected job title does not match the account role.', code: 'INVALID_JOB_TITLE' }, 400);
+      }
+      if (groupIds.length !== 1) return json({ error: 'Select exactly one active group for this account.', code: 'INVALID_GROUP_ASSIGNMENT' }, 400);
+      if (memberRoles.includes(role) && !memberId) {
+        return json({ error: 'Select an active group member for this leadership account.', code: 'MEMBER_REQUIRED' }, 400);
+      }
+      if (role === 'BANK_REPRESENTATIVE' && memberId) {
+        return json({ error: 'A bank representative is assigned to a group, not a member record.', code: 'INVALID_MEMBER_ASSIGNMENT' }, 400);
+      }
+    }
 
     let assignedGroupId: string | null = null;
-    if (!isWcs) {
-      const { data: member, error: memberError } = await admin
-        .from('eco_members').select('id,group_id,full_name,registration_status').eq('id', memberId).maybeSingle();
-      if (memberError) return json({ error: memberError.message }, 500);
-      if (!member || member.registration_status !== 'ACTIVE') return json({ error: 'Selected member is not active.' }, 400);
-      assignedGroupId = member.group_id;
-      if (groupIds[0] !== assignedGroupId) return json({ error: 'The selected group does not match the member group.' }, 400);
+    if (!isGlobal) {
+      assignedGroupId = groupIds[0];
+      if (memberRoles.includes(role)) {
+        const { data: member, error: memberError } = await admin
+          .from('eco_members').select('id,group_id,full_name,registration_status').eq('id', memberId).maybeSingle();
+        if (memberError) return json({ error: memberError.message }, 500);
+        if (!member || member.registration_status !== 'ACTIVE') return json({ error: 'Selected member is not active.', code: 'MEMBER_NOT_ACTIVE' }, 400);
+        if (member.group_id !== assignedGroupId) return json({ error: 'The selected group does not match the member group.', code: 'GROUP_MEMBER_MISMATCH' }, 400);
+      }
       const { data: group, error: groupError } = await admin.from('eco_groups').select('id,is_active').eq('id', assignedGroupId).maybeSingle();
       if (groupError) return json({ error: groupError.message }, 500);
-      if (!group || group.is_active !== true) return json({ error: 'The member group is not active.' }, 400);
+      if (!group || group.is_active !== true) return json({ error: 'The selected group is not active.', code: 'GROUP_NOT_ACTIVE' }, 400);
     }
 
     const { data: invited, error: inviteError } = await admin.auth.admin.inviteUserByEmail(email, {
       data: { display_name: displayName, job_title: jobTitle },
     });
-    if (inviteError || !invited.user) return json({ error: inviteError?.message || 'Could not send the invitation email.' }, 400);
+    if (inviteError || !invited.user) {
+      const inviteMessage = inviteError?.message || 'Could not send the invitation email.';
+      const duplicateEmail = /already registered|already exists|user already|email.*(taken|exists)/i.test(inviteMessage);
+      return json({
+        error: duplicateEmail ? 'An account with this email already exists.' : inviteMessage,
+        code: duplicateEmail ? 'EMAIL_ALREADY_EXISTS' : 'INVITATION_FAILED',
+      }, duplicateEmail ? 409 : 400);
+    }
 
     const userId = invited.user.id;
     const { error: profileError } = await admin.from('eco_profiles').insert({
@@ -114,7 +150,7 @@ Deno.serve(async (req) => {
       role,
       job_title: jobTitle,
       phone_number: phoneNumber,
-      member_id: memberId,
+      member_id: memberRoles.includes(role) ? memberId : null,
       is_active: true,
     });
     if (profileError) {
@@ -122,7 +158,7 @@ Deno.serve(async (req) => {
       return json({ error: `Profile could not be saved: ${profileError.message}` }, 500);
     }
 
-    if (!isWcs && assignedGroupId) {
+    if (!isGlobal && assignedGroupId) {
       const { error: accessError } = await admin.from('eco_user_group_access').insert({
         user_id: userId,
         group_id: assignedGroupId,
