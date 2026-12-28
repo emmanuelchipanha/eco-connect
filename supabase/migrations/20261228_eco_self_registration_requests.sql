@@ -27,10 +27,7 @@ create policy "Applicants can create their own signup request"
   on public.eco_signup_requests for insert to authenticated
   with check (
     user_id = auth.uid()
-    and exists (
-      select 1 from auth.users u
-      where u.id = auth.uid() and u.email_confirmed_at is not null
-    )
+    and coalesce((auth.jwt() ->> 'email_verified')::boolean, false)
     and status = 'PENDING'
     and reviewed_by is null
     and reviewed_at is null
