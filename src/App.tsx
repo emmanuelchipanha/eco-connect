@@ -309,9 +309,12 @@ useEffect(() => {
   // Existing confirmed accounts are intentionally obfuscated by Supabase.
   // A newly created account is returned with a user id and confirmation_at empty.
   const createdAt = data.user?.created_at ? Date.parse(data.user.created_at) : NaN;
-  const confirmedAt = data.user?.confirmed_at || data.user?.email_confirmed_at;
   const startedAt = Number(sessionStorage.getItem('eco-signup-started-at')||0);
-  const appearsNew = !!data.user?.id && !confirmedAt
+  // Supabase returns an obfuscated user with an empty identities array for
+  // an existing confirmed email. A genuinely new email signup has an email identity.
+  const hasEmailIdentity = Array.isArray(data.user?.identities)
+    && data.user.identities.some((identity:any) => identity.provider === 'email');
+  const appearsNew = !!data.user?.id && hasEmailIdentity
     && Number.isFinite(createdAt) && createdAt >= startedAt - 120000;
   if(!appearsNew){
    sessionStorage.removeItem('eco-signup-pending');
