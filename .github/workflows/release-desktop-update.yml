@@ -45,7 +45,8 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         shell: pwsh
         run: |
-          # Tauri expects the Base64 payload line, not the minisign comment or a file path.
+          # Tauri CLI expects Base64 of the complete minisign key-box text.
+          # GitHub secret may contain the raw two-line key file or Base64 of that file.
           $secret = $env:TAURI_SIGNING_PRIVATE_KEY
           if ([string]::IsNullOrWhiteSpace($secret)) {
             throw 'TAURI_SIGNING_PRIVATE_KEY is empty.'
@@ -53,38 +54,37 @@ jobs:
 
           $secret = $secret.Trim()
           if ($secret.StartsWith('untrusted comment:')) {
-            $keyLines = $secret -split '\r?\n'
-            if ($keyLines.Count -lt 2) {
-              throw 'The private key is incomplete: the Base64 payload line is missing.'
-            }
-            $payload = $keyLines[1].Trim()
+            $keyText = $secret
           } else {
-            # Also accept Base64 encoding of the complete two-line minisign key file.
             $encoded = ($secret -replace '\s', '').Trim('"').Trim("'")
             $encoded = $encoded.Replace('-', '+').Replace('_', '/')
             switch ($encoded.Length % 4) {
               2 { $encoded += '==' }
               3 { $encoded += '=' }
-              1 { throw 'TAURI_SIGNING_PRIVATE_KEY is neither a minisign key file nor valid Base64.' }
+              1 { throw 'TAURI_SIGNING_PRIVATE_KEY is not a complete key file or valid Base64.' }
             }
             try {
               $decoded = [System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($encoded))
             } catch {
-              throw 'TAURI_SIGNING_PRIVATE_KEY is neither a minisign key file nor valid Base64.'
+              throw 'TAURI_SIGNING_PRIVATE_KEY Base64 must decode to the complete text key file.'
             }
-            $keyLines = $decoded -split '\r?\n'
-            if ($keyLines.Count -ge 2 -and $keyLines[0].Trim().StartsWith('untrusted comment:')) {
-              $payload = $keyLines[1].Trim()
+            if ($decoded.TrimStart().StartsWith('untrusted comment:')) {
+              $keyText = $decoded.Trim()
             } else {
-              # A secret may already contain just the Base64 payload.
-              $payload = $encoded
+              throw 'The secret must be the complete two-line minisign private key file, optionally Base64 encoded.'
             }
           }
 
-          try { [void][Convert]::FromBase64String($payload) }
-          catch { throw 'The private-key payload is not valid Base64. Keep the existing GitHub secret unchanged and check its source file.' }
+          $lines = $keyText -split '\r?\n'
+          if ($lines.Count -lt 2 -or -not $lines[0].Trim().StartsWith('untrusted comment:')) {
+            throw 'The private key file is incomplete.'
+          }
+          try { [void][Convert]::FromBase64String($lines[1].Trim()) }
+          catch { throw 'The private key payload line is not valid Base64.' }
 
-          $env:TAURI_SIGNING_PRIVATE_KEY = $payload
+          # Tauri decodes this outer Base64 into UTF-8 key-box text.
+          $tauriKey = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($keyText.Trim()))
+          $env:TAURI_SIGNING_PRIVATE_KEY = $tauriKey
           npx tauri build --bundles nsis
 
       - name: Create updater manifest
