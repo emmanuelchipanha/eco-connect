@@ -53,14 +53,14 @@ jobs:
 
           $secret = $secret.Trim()
           if ($secret.StartsWith('untrusted comment:')) {
-            $keyLines = $secret -split '\\r?\\n'
+            $keyLines = $secret -split '\r?\n'
             if ($keyLines.Count -lt 2) {
               throw 'The private key is incomplete: the Base64 payload line is missing.'
             }
             $payload = $keyLines[1].Trim()
           } else {
             # Also accept Base64 encoding of the complete two-line minisign key file.
-            $encoded = ($secret -replace '\\s', '').Trim('"').Trim("'")
+            $encoded = ($secret -replace '\s', '').Trim('"').Trim("'")
             $encoded = $encoded.Replace('-', '+').Replace('_', '/')
             switch ($encoded.Length % 4) {
               2 { $encoded += '==' }
@@ -72,7 +72,7 @@ jobs:
             } catch {
               throw 'TAURI_SIGNING_PRIVATE_KEY is neither a minisign key file nor valid Base64.'
             }
-            $keyLines = $decoded -split '\\r?\\n'
+            $keyLines = $decoded -split '\r?\n'
             if ($keyLines.Count -ge 2 -and $keyLines[0].Trim().StartsWith('untrusted comment:')) {
               $payload = $keyLines[1].Trim()
             } else {
