@@ -29,7 +29,7 @@ const csv=(rows:Row[],filename:string)=>{if(!rows.length)return;const keys=Objec
 
 export default function App(){
  const [lang,setLang]=useState<'sw'|'en'>(()=>{try{return localStorage.getItem('eco-connect-language')==='en'?'en':'sw';}catch{return 'sw';}}); const [session,setSession]=useState<any>(null); const [profile,setProfile]=useState<Profile|null>(null);
- const [avatarUrl,setAvatarUrl]=useState(''); const [logoUrl,setLogoUrl]=useState(''); const [logoPath,setLogoPath]=useState('');
+ const [avatarUrl,setAvatarUrl]=useState(''); const [logoUrl,setLogoUrl]=useState(()=>{try{return localStorage.getItem('eco-connect-logo-url')||'';}catch{return '';}}); const [logoPath,setLogoPath]=useState(()=>{try{return localStorage.getItem('eco-connect-logo-path')||'';}catch{return '';}});
  const [page,setPage]=useState<Page>('dashboard'); const [busy,setBusy]=useState(false); const [msg,setMsg]=useState('');
  const [email,setEmail]=useState(''); const [password,setPassword]=useState(''); const [showPw,setShowPw]=useState(false);
  const [authMode,setAuthMode]=useState<'login'|'register'|'verify'|'set-password'|'pending'>('login');
@@ -380,12 +380,28 @@ useEffect(() => {
  async function upload(file:File,bucket:string,folder:string){const safe=file.name.replace(/[^a-zA-Z0-9._-]/g,'_');const path=`${folder}/${crypto.randomUUID()}-${safe}`;const {error}=await supabase.storage.from(bucket).upload(path,file,{upsert:false});if(error)throw error;return path;}
 
  async function loadBrandAssets(){
-  if(!session?.user?.id)return;
+  // The login screen also needs the same system logo used after sign-in.
+  // Try the branding record before authentication; retain a cached logo if
+  // the current Supabase RLS policy only permits authenticated reads.
   const {data:settings,error}=await supabase.from('eco_app_settings').select('logo_path').eq('id','branding').maybeSingle();
-  if(error){setMsg(t('Imeshindikana kusoma logo: ','Could not load logo: ')+error.message);return;}
-  const path=settings?.logo_path||'';
-  setLogoPath(path);
-  setLogoUrl(path?supabase.storage.from('eco-brand-assets').getPublicUrl(path).data.publicUrl:'');
+  if(!error){
+   const path=settings?.logo_path||'';
+   const url=path?supabase.storage.from('eco-brand-assets').getPublicUrl(path).data.publicUrl:'';
+   setLogoPath(path);
+   setLogoUrl(url);
+   try{
+    if(path&&url){localStorage.setItem('eco-connect-logo-path',path);localStorage.setItem('eco-connect-logo-url',url);}
+    else if(!path){localStorage.removeItem('eco-connect-logo-path');localStorage.removeItem('eco-connect-logo-url');}
+   }catch{}
+  }else{
+   try{
+    const cachedUrl=localStorage.getItem('eco-connect-logo-url')||'';
+    const cachedPath=localStorage.getItem('eco-connect-logo-path')||'';
+    if(cachedUrl)setLogoUrl(cachedUrl);
+    if(cachedPath)setLogoPath(cachedPath);
+   }catch{}
+  }
+  if(!session?.user?.id){setAvatarUrl('');return;}
   const avatar=profile?.avatar_path||'';
   setAvatarUrl(avatar?supabase.storage.from('eco-brand-assets').getPublicUrl(avatar).data.publicUrl:'');
  }
@@ -784,7 +800,7 @@ useEffect(() => {
  <button className="primary-btn" disabled={excelImporting||!isAdmin} onClick={()=>void importExcelWorkbook()}>{excelImporting?t('Inaingiza data...','Importing...'):t('Thibitisha na ingiza data','Confirm & import data')}</button>{!isAdmin&&<p className="ec-hint">{t('Ni SYSTEM_ADMIN pekee anayeruhusiwa ku-import workbook.','Only SYSTEM_ADMIN can import a workbook.')}</p>}</>}
  </section></>;
  };
- useEffect(()=>{if(session)void loadBrandAssets();else{setAvatarUrl('');setLogoUrl('');setLogoPath('');}},[session,profile?.avatar_path]);
+ useEffect(()=>{void loadBrandAssets();if(!session)setAvatarUrl('');},[session,profile?.avatar_path]);
 
  if(!session||authMode==='set-password')return <main className="auth-shell"><section className="auth-card"><div className="language-switch auth-language"><button className={lang==='sw'?'selected':''} onClick={()=>setLang('sw')}>Kiswahili</button><button className={lang==='en'?'selected':''} onClick={()=>setLang('en')}>English</button></div><div className="brand-mark">{logoUrl?<img className="brand-logo-image" src={logoUrl} alt="ECO CONNECT"/>:'E'}</div><h1>ECO CONNECT</h1><p className="muted">Hisa Eco Save &amp; Credit Management</p>
  {authMode==='login'&&<><form className="auth-form" onSubmit={login}><label>Email</label><input type="email" required value={email} onChange={e=>setEmail(e.target.value)}/><label>{t('Nywila','Password')}</label><div className="password-row"><input type={showPw?'text':'password'} required value={password} onChange={e=>setPassword(e.target.value)}/><button type="button" className="show-btn" onClick={()=>setShowPw(!showPw)}>{showPw?t('Ficha','Hide'):t('Onyesha','Show')}</button></div><button className="primary-btn" disabled={busy}>{busy?t('Inaingia...','Signing in...'):t('Ingia','Sign in')}</button></form><button type="button" className="secondary-btn" onClick={()=>{setAuthMode('register');setMsg('');}}>{t('Sajili akaunti mpya','Register new account')}</button></>}
