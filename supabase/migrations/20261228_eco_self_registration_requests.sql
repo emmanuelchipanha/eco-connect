@@ -1,5 +1,5 @@
 -- Public self-registration requests are isolated from operational profiles.
-create or replace function public.eco_signup_email_verified()
+create or replace function public.eco_signup_email_verified(p_email text)
 returns boolean
 language sql
 stable
@@ -8,11 +8,13 @@ set search_path = auth, pg_temp
 as $
   select exists (
     select 1 from auth.users
-    where id = auth.uid() and email_confirmed_at is not null
+    where id = auth.uid()
+      and email_confirmed_at is not null
+      and lower(email) = lower(trim(p_email))
   );
 $;
-revoke all on function public.eco_signup_email_verified() from public, anon;
-grant execute on function public.eco_signup_email_verified() to authenticated;
+revoke all on function public.eco_signup_email_verified(text) from public, anon;
+grant execute on function public.eco_signup_email_verified(text) to authenticated;
 
 create table if not exists public.eco_signup_requests (
   id uuid primary key default gen_random_uuid(),
@@ -43,7 +45,8 @@ create policy "Applicants can create their own signup request"
   on public.eco_signup_requests for insert to authenticated
   with check (
     user_id = auth.uid()
-    and public.eco_signup_email_verified()
+    and public.eco_signup_email_verified(email)
+    and not exists (select 1 from public.eco_profiles p where p.user_id = auth.uid())
     and status = 'PENDING'
     and reviewed_by is null
     and reviewed_at is null
