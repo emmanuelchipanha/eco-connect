@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { isTauri } from '@tauri-apps/api/core';
 import { relaunch } from '@tauri-apps/plugin-process';
 import { check } from '@tauri-apps/plugin-updater';
@@ -9,26 +9,35 @@ export default function DesktopUpdater() {
   const [message, setMessage] = useState('');
   const [available, setAvailable] = useState<Awaited<ReturnType<typeof check>>>(null);
 
-  if (!isTauri()) return null;
-
-  const checkForUpdates = async () => {
+  const checkForUpdates = async (silent = false) => {
     setChecking(true);
-    setMessage('');
+    if (!silent) setMessage('');
     setAvailable(null);
     try {
       const update = await check();
       if (!update) {
-        setMessage('ECO CONNECT tayari iko kwenye toleo jipya zaidi.');
+        if (!silent) setMessage('ECO CONNECT tayari iko kwenye toleo jipya zaidi.');
       } else {
         setAvailable(update);
         setMessage(`Toleo jipya ${update.version} linapatikana.`);
       }
     } catch (error) {
-      setMessage(`Imeshindikana kuangalia masasisho: ${String(error)}`);
+      if (!silent) setMessage(`Imeshindikana kuangalia masasisho: ${String(error)}`);
     } finally {
       setChecking(false);
     }
   };
+
+  useEffect(() => {
+    if (!isTauri()) return;
+    void checkForUpdates(true);
+    // Check once whenever the desktop application starts.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  if (!isTauri()) return null;
+
+  const checkForUpdatesButton = () => checkForUpdates(false);
 
   const installUpdate = async () => {
     if (!available) return;
@@ -53,7 +62,7 @@ export default function DesktopUpdater() {
         </div>
         <button
           type="button"
-          onClick={checkForUpdates}
+          onClick={checkForUpdatesButton}
           disabled={checking || installing}
           style={{ width: '100%', border: 0, borderRadius: 9, padding: '10px 12px', background: '#14532d', color: '#fff', fontWeight: 700, cursor: checking || installing ? 'wait' : 'pointer', opacity: checking || installing ? .7 : 1 }}
         >
