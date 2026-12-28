@@ -32,6 +32,10 @@ export default function App(){
  const [avatarUrl,setAvatarUrl]=useState(''); const [logoUrl,setLogoUrl]=useState(''); const [logoPath,setLogoPath]=useState('');
  const [page,setPage]=useState<Page>('dashboard'); const [busy,setBusy]=useState(false); const [msg,setMsg]=useState('');
  const [email,setEmail]=useState(''); const [password,setPassword]=useState(''); const [showPw,setShowPw]=useState(false);
+ const [authMode,setAuthMode]=useState<'login'|'register'|'verify'|'set-password'|'pending'>('login');
+ const [signup,setSignup]=useState({display_name:'',phone_number:'',requested_position:'Group Leader',requested_group:'',applicant_notes:''});
+ const [signupRequests,setSignupRequests]=useState<Row[]>([]);
+ const [reviewRole,setReviewRole]=useState('GROUP_LEADER'); const [reviewGroupId,setReviewGroupId]=useState(''); const [reviewCanEdit,setReviewCanEdit]=useState(false);
  const [groups,setGroups]=useState<Row[]>([]); const [members,setMembers]=useState<Row[]>([]); const [userRows,setUserRows]=useState<Row[]>([]); const [groupAccess,setGroupAccess]=useState<Row[]>([]); const [transactions,setTransactions]=useState<Row[]>([]); const [loans,setLoans]=useState<Row[]>([]);
  const [applications,setApplications]=useState<Row[]>([]); const [approvals,setApprovals]=useState<Row[]>([]); const [smsRows,setSmsRows]=useState<Row[]>([]); const [bankAccounts,setBankAccounts]=useState<Row[]>([]); const [bankRows,setBankRows]=useState<Row[]>([]); const [master,setMaster]=useState<Row[]>([]);
  const [search,setSearch]=useState(''); const [groupFilter,setGroupFilter]=useState('ALL'); const [fromDate,setFromDate]=useState(''); const [toDate,setToDate]=useState(''); const [reportType,setReportType]=useState<'overview'|'members'|'deposits'|'loans'|'bank'>('overview');
@@ -137,6 +141,9 @@ export default function App(){
         .order('display_name');
 
       setUserRows(ur.data || []);
+      const sr = await supabase.from('eco_signup_requests').select('*').eq('status','PENDING').order('created_at',{ascending:false});
+      if (sr.error) throw sr.error;
+      setSignupRequests(sr.data || []);
     }
 
     setTransactions(tx.data || []);
@@ -160,7 +167,44 @@ useEffect(() => {
 
   const {
     data: { subscription }
-  } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
+  } = supabase.auth.onAuthStateChange((event, s) => {
+    setSession(s);
+    if (event === 'SIGNED_IN' && s && sessionStorage.getItem('eco-signup-pending') === '1') {
+      // Defer Supabase calls outside the auth callback to avoid auth-lock deadlocks.
+      setAuthMode('set-password');
+      setMsg('Inathibitisha taarifa za akaunti...');
+      window.setTimeout(() => {
+        void (async () => {
+          try {
+            const saved = JSON.parse(sessionStorage.getItem('eco-signup-details') || '{}');
+            if (saved.email) setEmail(saved.email);
+            if (saved.signup) setSignup(saved.signup);
+            const signupStartedAt = Number(sessionStorage.getItem('eco-signup-started-at') || 0);
+            const accountCreatedAt = Date.parse(s.user.created_at || '');
+            const isNewAccount = signupStartedAt > 0
+              && Number.isFinite(accountCreatedAt)
+              && accountCreatedAt >= signupStartedAt - 120000;
+
+            if (!isNewAccount) {
+              await supabase.auth.signOut();
+              sessionStorage.removeItem('eco-signup-pending');
+              sessionStorage.removeItem('eco-signup-details');
+              sessionStorage.removeItem('eco-signup-started-at');
+              setSession(null);
+              setPassword('');
+              setAuthMode('login');
+              setMsg(t('Email hii tayari ina akaunti ya ECO CONNECT. Tafadhali ingia kwa kutumia nywila yako.','This email already has an ECO CONNECT account. Please sign in using your password.'));
+              return;
+            }
+            setMsg('Email imethibitishwa. Tengeneza nywila yako.');
+          } catch {
+            setAuthMode('login');
+            setMsg('Imeshindikana kuthibitisha taarifa za usajili. Tafadhali jaribu tena.');
+          }
+        })();
+      }, 0);
+    }
+  });
 
   return () => subscription.unsubscribe();
 }, []);
@@ -179,6 +223,7 @@ useEffect(() => {
    .on('postgres_changes',{event:'*',schema:'public',table:'eco_sms_outbox'},()=>{void loadAll();})
    .on('postgres_changes',{event:'*',schema:'public',table:'eco_bank_accounts'},()=>{void loadAll();})
    .on('postgres_changes',{event:'*',schema:'public',table:'eco_bank_transactions'},()=>{void loadAll();})
+   .on('postgres_changes',{event:'*',schema:'public',table:'eco_signup_requests'},()=>{void loadAll();})
    .subscribe();
   return ()=>{void supabase.removeChannel(channel);};
  },[session?.user?.id,loadAll]);
@@ -245,6 +290,101 @@ useEffect(() => {
   return value||t('Imeshindikana kutengeneza akaunti. Jaribu tena.','Could not create the account. Please try again.');
  }
  async function login(e:FormEvent){e.preventDefault();setBusy(true);setMsg('');const {error}=await supabase.auth.signInWithPassword({email,password});if(error)setMsg(error.message);setBusy(false);}
+ async function sendSignupMagicLink(){
+  const normalizedEmail=email.trim().toLowerCase();
+  if(!normalizedEmail)throw new Error(t('Weka barua pepe yako.','Enter your email address.'));
+  sessionStorage.setItem('eco-signup-pending','1');
+  sessionStorage.setItem('eco-signup-details',JSON.stringify({email:normalizedEmail,signup}));
+
+  // Use Supabase signUp rather than signInWithOtp. Supabase deliberately
+  // returns an obfuscated response for an existing confirmed email, so the
+  // app can avoid sending a sign-in link to an existing account.
+  // A temporary password is replaced by the applicant after email confirmation.
+  const temporaryPassword = Array.from(crypto.getRandomValues(new Uint8Array(32)))
+    .map(value => value.toString(16).padStart(2,'0')).join('');
+  const {data,error}=await supabase.auth.signUp({
+   email:normalizedEmail,
+   password:temporaryPassword,
+   options:{
+    emailRedirectTo:window.location.origin+'/?signup=1',
+    data:{
+     display_name:signup.display_name.trim(),
+     signup_phone_number:signup.phone_number.trim(),
+     signup_requested_position:signup.requested_position,
+     signup_requested_group:signup.requested_group.trim(),
+     signup_applicant_notes:signup.applicant_notes.trim()
+    }
+   }
+  });
+  if(error){
+   const authErrorMessage = String(error.message || error);
+   if(/user already exists|user exists|already registered|email already exists/i.test(authErrorMessage)){
+    throw new Error(t('Akaunti tayari ipo. Tafadhali rudi kwenye ukurasa wa kuingia.','User already exists. Please return to the login page.'));
+   }
+   throw error;
+  }
+
+  // Existing confirmed accounts are intentionally obfuscated by Supabase.
+  // A newly created account is returned with a user id and confirmation_at empty.
+  const createdAt = data.user?.created_at ? Date.parse(data.user.created_at) : NaN;
+  const startedAt = Number(sessionStorage.getItem('eco-signup-started-at')||0);
+  // Supabase returns an obfuscated user with an empty identities array for
+  // an existing confirmed email. A genuinely new email signup has an email identity.
+  const hasEmailIdentity = Array.isArray(data.user?.identities)
+    && data.user.identities.some((identity:any) => identity.provider === 'email');
+  const appearsNew = !!data.user?.id && hasEmailIdentity
+    && Number.isFinite(createdAt) && createdAt >= startedAt - 120000;
+  if(!appearsNew){
+   sessionStorage.removeItem('eco-signup-pending');
+   sessionStorage.removeItem('eco-signup-details');
+   sessionStorage.removeItem('eco-signup-started-at');
+   throw new Error(t('Akaunti tayari ipo. Tafadhali rudi kwenye ukurasa wa kuingia.','User already exists. Please return to the login page.'));
+  }
+ }
+ async function startSignup(e:FormEvent){
+  e.preventDefault(); setBusy(true); setMsg('');
+  try{
+   if(!signup.display_name.trim()||!signup.requested_position.trim())throw new Error(t('Jaza jina na nafasi unayoomba.','Enter your name and requested position.'));
+   sessionStorage.setItem('eco-signup-started-at',String(Date.now()));
+   await sendSignupMagicLink();
+   setAuthMode('verify');
+   setMsg(t('Tumetuma kiungo cha uthibitisho kwenye email yako. Fungua email hiyo na ubofye kiungo ili kuendelea.','A verification link has been sent. Open that email and click the link to continue.'));
+  }catch(e:any){
+   sessionStorage.removeItem('eco-signup-pending');
+   sessionStorage.removeItem('eco-signup-details');
+   sessionStorage.removeItem('eco-signup-started-at');
+   setMsg(e.message||String(e));
+  }finally{setBusy(false);}
+ }
+ async function resendSignupMagicLink(){
+  setBusy(true);setMsg('');
+  try{
+   await sendSignupMagicLink();
+   setMsg(t('Kiungo kipya kimetumwa kwenye email yako.','A new verification link has been sent to your email.'));
+  }catch(e:any){setMsg(e.message||String(e));}finally{setBusy(false);}
+ }
+ async function finishSignup(e:FormEvent){
+  e.preventDefault();setBusy(true);setMsg('');
+  try{
+   if(password.length<8)throw new Error(t('Nywila iwe na angalau herufi 8.','Password must be at least 8 characters.'));
+   const {data:authData,error:passwordError}=await supabase.auth.updateUser({password});
+   if(passwordError)throw passwordError;
+   const user=authData.user||session?.user;
+   if(!user)throw new Error(t('Session haijapatikana. Anza tena.','Session unavailable. Please start again.'));
+   const {error}=await supabase.from('eco_signup_requests').insert({
+    user_id:user.id,email:email.trim().toLowerCase(),display_name:signup.display_name.trim(),
+    phone_number:signup.phone_number.trim()||null,requested_position:signup.requested_position,
+    requested_group:signup.requested_group.trim()||null,applicant_notes:signup.applicant_notes.trim()||null
+   });
+   if(error)throw error;
+   await supabase.auth.signOut();
+   sessionStorage.removeItem('eco-signup-pending');
+   sessionStorage.removeItem('eco-signup-details');
+   sessionStorage.removeItem('eco-signup-started-at');
+   setSession(null);setAuthMode('pending');setPassword('');
+   setMsg(t('Ombi lako limetumwa kwa Admin. Subiri uhakiki na idhini.','Your application has been submitted to the administrator. Please wait for review and approval.'));
+  }catch(e:any){setMsg(e.message||String(e));}finally{setBusy(false);}
+ }
  async function logout(){await supabase.auth.signOut();setPage('dashboard');}
  async function saveProfile(e:FormEvent){e.preventDefault();try{setBusy(true);const {error}=await supabase.from('eco_profiles').update({display_name:profileName,phone_number:profilePhone||null}).eq('user_id',session.user.id);if(error)throw error;await supabase.auth.updateUser({data:{display_name:profileName}});await loadAll();setMsg(t('Wasifu umesasishwa.','Profile updated.'));}catch(e:any){setMsg(e.message||String(e));}finally{setBusy(false);}}
  async function exportChart(button:HTMLElement,mode:'png'|'copy'){const svg=button.closest('.panel')?.querySelector('svg');if(!svg){setMsg(t('Chati haijapatikana.','Chart not found.'));return;}const clone=svg.cloneNode(true) as SVGSVGElement;clone.setAttribute('xmlns','http://www.w3.org/2000/svg');const xml=new XMLSerializer().serializeToString(clone);const blob=new Blob([xml],{type:'image/svg+xml;charset=utf-8'});const url=URL.createObjectURL(blob);const img=new Image();img.onload=async()=>{const box=svg.getBoundingClientRect();const canvas=document.createElement('canvas');canvas.width=Math.max(900,Math.round(box.width*2));canvas.height=Math.max(500,Math.round(box.height*2));const ctx=canvas.getContext('2d');if(!ctx){URL.revokeObjectURL(url);return;}ctx.fillStyle='#ffffff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);URL.revokeObjectURL(url);canvas.toBlob(async png=>{if(!png)return;if(mode==='copy'&&navigator.clipboard&&'write' in navigator.clipboard){try{await navigator.clipboard.write([new ClipboardItem({'image/png':png})]);setMsg(t('Chati imenakiliwa kama picha.','Chart copied as an image.'));}catch{const a=document.createElement('a');a.href=URL.createObjectURL(png);a.download='ECO_CONNECT_chart.png';a.click();setMsg(t('Imeshindikana kunakili; picha imepakuliwa.','Copy unavailable; chart image downloaded.'));}}else{const a=document.createElement('a');a.href=URL.createObjectURL(png);a.download='ECO_CONNECT_chart.png';a.click();setMsg(t('Chati imepakuliwa kama PNG.','Chart downloaded as PNG.'));}},'image/png');};img.onerror=()=>{URL.revokeObjectURL(url);setMsg(t('Imeshindikana kuandaa picha ya chati.','Could not render chart image.'));};img.src=url;}
@@ -252,12 +392,33 @@ useEffect(() => {
  async function upload(file:File,bucket:string,folder:string){const safe=file.name.replace(/[^a-zA-Z0-9._-]/g,'_');const path=`${folder}/${crypto.randomUUID()}-${safe}`;const {error}=await supabase.storage.from(bucket).upload(path,file,{upsert:false});if(error)throw error;return path;}
 
  async function loadBrandAssets(){
-  if(!session?.user?.id)return;
-  const {data:settings,error}=await supabase.from('eco_app_settings').select('logo_path').eq('id','branding').maybeSingle();
-  if(error){setMsg(t('Imeshindikana kusoma logo: ','Could not load logo: ')+error.message);return;}
-  const path=settings?.logo_path||'';
-  setLogoPath(path);
-  setLogoUrl(path?supabase.storage.from('eco-brand-assets').getPublicUrl(path).data.publicUrl:'');
+  // Read only the public branding path through a restricted RPC. The logo
+  // itself is delivered through a short-lived signed URL, not a public bucket.
+  try{
+   const {data:path,error}=await supabase.rpc('eco_public_brand_logo_path');
+   if(error)throw error;
+   if(path){
+    const {data:signed,error:signedError}=await supabase.storage.from('eco-brand-assets').createSignedUrl(path,3600);
+    if(signedError)throw signedError;
+    const url=signed?.signedUrl||'';
+    if(!url)throw new Error('Logo URL is unavailable');
+    setLogoPath(path);
+    setLogoUrl(url);
+    try{localStorage.setItem('eco-connect-logo-path',path);localStorage.setItem('eco-connect-logo-url',url);}catch{}
+   }else{
+    setLogoPath('');setLogoUrl('');
+    try{localStorage.removeItem('eco-connect-logo-path');localStorage.removeItem('eco-connect-logo-url');}catch{}
+   }
+  }catch(error){
+   // Retain a previously cached logo if the restricted public lookup fails.
+   try{
+    const cachedUrl=localStorage.getItem('eco-connect-logo-url')||'';
+    const cachedPath=localStorage.getItem('eco-connect-logo-path')||'';
+    if(cachedUrl)setLogoUrl(cachedUrl);
+    if(cachedPath)setLogoPath(cachedPath);
+   }catch{}
+  }
+  if(!session?.user?.id){setAvatarUrl('');return;}
   const avatar=profile?.avatar_path||'';
   setAvatarUrl(avatar?supabase.storage.from('eco-brand-assets').getPublicUrl(avatar).data.publicUrl:'');
  }
@@ -344,6 +505,42 @@ useEffect(() => {
    setMsg(t('Akaunti imetengenezwa na mwaliko umetumwa kwa email. Ruhusa zimewekwa kulingana na cheo.','Account created and invitation sent by email. Permissions were assigned from the job title.'));
   }
   setBusy(false);
+ }
+async function approveSignupRequest(request:Row){
+  if(!isAdmin)return;
+  const needsGroup=true;
+  if(needsGroup&&!reviewGroupId){setMsg(t('Chagua kikundi kabla ya kuidhinisha.','Select a group before approving.'));return;}
+  setBusy(true);setMsg('');
+  try{
+   const {error}=await supabase.rpc('eco_approve_signup_request',{
+    p_request_id:request.id,p_role:reviewRole,
+    p_group_ids:needsGroup?[reviewGroupId]:[],p_can_edit_transactions:reviewCanEdit
+   });
+   if(error)throw error;
+   setMsg(t('Ombi limeidhinishwa na akaunti imewezeshwa.','Application approved and account activated.'));
+   await loadAll();
+  }catch(e:any){setMsg(e.message||String(e));}finally{setBusy(false);}
+ }
+ async function rejectSignupRequest(request:Row){
+  if(!isAdmin)return;
+  const note=window.prompt(t('Sababu ya kukataa (si lazima):','Reason for rejection (optional):'))||'';
+  setBusy(true);setMsg('');
+  try{
+   const {error}=await supabase.rpc('eco_reject_signup_request',{p_request_id:request.id,p_review_notes:note});
+   if(error)throw error;
+   setMsg(t('Ombi limekataliwa.','Application rejected.'));
+   await loadAll();
+  }catch(e:any){setMsg(e.message||String(e));}finally{setBusy(false);}
+ }
+ async function deleteSignupRequest(request:Row){
+  if(!isAdmin||!window.confirm(t('Futa ombi hili la usajili?','Delete this registration request?')))return;
+  setBusy(true);setMsg('');
+  try{
+   const {error}=await supabase.from('eco_signup_requests').delete().eq('id',request.id);
+   if(error)throw error;
+   setMsg(t('Ombi limefutwa. Akaunti ya uthibitisho haijafutwa kwenye Auth.','Application deleted. The verified Auth identity was not deleted.'));
+   await loadAll();
+  }catch(e:any){setMsg(e.message||String(e));}finally{setBusy(false);}
  }
  async function submitApplication(e:FormEvent){e.preventDefault();const m=member(appForm.member_id);if(!m||!appFile||!planFile)return setMsg(t('Chagua mwanachama na pakia fomu iliyosainiwa pamoja na business plan.','Select a member and upload the signed form and business plan.'));setBusy(true);try{const applicationPath=await upload(appFile,'loan-documents','applications');const planPath=await upload(planFile,'loan-documents','business-plans');const ref=`ECO-APP-${crypto.randomUUID()}`;const {error}=await supabase.from('eco_loan_applications').insert({application_ref:ref,member_id:m.id,group_id:m.group_id,requested_amount_tzs:Number(appForm.requested_amount_tzs),status:'SUBMITTED',application_file_path:applicationPath,business_plan_file_path:planPath,submitted_at:new Date().toISOString(),created_by:session.user.id});if(error)throw error;setMsg(t('Ombi limewasilishwa. Taarifa za mashahidi zinahitaji sehemu maalum kwenye database ili zihifadhiwe salama.','Application submitted. Witness details need dedicated database fields to be stored safely.'));setAppForm({member_id:'',requested_amount_tzs:'',witness1_name:'',witness1_phone:'',witness2_name:'',witness2_phone:''});setAppFile(null);setPlanFile(null);setShowApplicationForm(false);await loadAll();}catch(err:any){setMsg(err.message||String(err));}setBusy(false);}
  async function decide(app:Row,stage:string,decision:string){if(!canActOnStage(app,stage))return setMsg(t('Huna ruhusa ya kufanya hatua hii ya idhini.','You are not authorised to take this approval step.'));setBusy(true);const {error}=await supabase.from('eco_loan_approvals').upsert({application_id:app.id,approval_stage:stage,decision,comments:'',decided_by:session.user.id,decided_at:new Date().toISOString()},{onConflict:'application_id,approval_stage'});if(error)setMsg(error.message);else{const status=decision==='REJECTED'?'REJECTED':stage==='WCS_STAFF'?'COORDINATOR_REVIEW':stage==='COORDINATOR'?'GROUP_CONFIRMATION':stage==='BANK_REPRESENTATIVE'?'APPROVED':'GROUP_CONFIRMATION';await supabase.from('eco_loan_applications').update({status}).eq('id',app.id);await loadAll();}setBusy(false);}
@@ -640,7 +837,7 @@ useEffect(() => {
  {['GROUP_LEADER','GROUP_SECRETARY','GROUP_TREASURER','BANK_REPRESENTATIVE'].includes(userForm.role)?<div className="notice"><b>{t('Ruhusa za kikundi','Group access permissions')}:</b> {userForm.role==='GROUP_TREASURER'?t('Ataona kikundi chake na kurekodi amana, mikopo na kusimamia miamala kulingana na nafasi yake.','Can view the assigned group and manage deposits, loans and transactions according to the Treasurer role.'):userForm.role==='GROUP_SECRETARY'?t('Ataona kikundi chake na kusimamia taarifa za wanachama na kazi za katibu.','Can view the assigned group and manage member records and secretary tasks.'):userForm.role==='BANK_REPRESENTATIVE'?t('Ataona kikundi alichopangiwa pekee.','Can view only the group assigned to them.'):t('Ataona kikundi chake pekee na kuthibitisha hatua za kikundi.','Can view only their assigned group and confirm group-level steps.')}</div>:<div className="notice ok"><b>{userForm.role==='COORDINATOR'?'Coordinator':'WCS Staff'}:</b> {t('Ufikiaji wa vikundi vyote kulingana na nafasi ya kazi; hakuna kikomo cha kikundi.','Access to all groups according to the assigned job role; no group restriction.')}</div>}
  <p className="ec-hint">{t('Mfumo utatuma mwaliko kwa email ili mtumiaji aweke nywila yake.','The system will send an email invitation so the user can set their password.')}</p>
  <button className="primary-btn" disabled={busy}>{t('Sajili mtumiaji na tuma email','Register user and send email')}</button>
- </form>}<div className="table-wrap"><table><thead><tr><th>{t('Jina','Name')}</th><th>{t('Email','Email')}</th><th>{t('Nafasi','Role')}</th><th>{t('Cheo','Title')}</th><th>{t('Hali','Status')}</th></tr></thead><tbody>{userRows.map(u=><tr key={u.user_id}><td>{u.display_name}</td><td>{u.username||'—'}</td><td>{u.role}</td><td>{u.job_title||'—'}</td><td>{u.is_active?'ACTIVE':'INACTIVE'}</td></tr>)}</tbody></table></div></section>}<section className="panel excel-import-panel"><div className="panel-heading"><div><h3>{t('Pakia kitabu cha Excel','Upload Excel workbook')}</h3><p>{t('Tumia kitabu cha Credit and Savings Registry chenye laha sita. Mfumo utaoanisha safu za Excel na hifadhidata iliyopo.','Use the Credit and Savings Registry workbook with its six sheets. The app maps Excel columns to the existing database.')}</p></div><span className="chart-tag">.XLSX</span></div>
+ </form>}{signupRequests.length>0&&<section className="panel"><div className="panel-heading"><div><h3>{t('Maombi mapya ya usajili','Pending registration requests')}</h3><p>{t('Chagua nafasi na kikundi cha mwisho kabla ya kuidhinisha.','Assign the final role and group before approval.')}</p></div><span className="chart-tag">{signupRequests.length} PENDING</span></div>{signupRequests.map(req=><div className="notice" key={req.id} style={{marginBottom:12}}><b>{req.display_name}</b> — {req.email}<p>{t('Nafasi iliyoombwa: ','Requested position: ')}{req.requested_position} · {t('Kikundi: ','Group: ')}{req.requested_group||'—'}</p>{req.phone_number&&<p>{req.phone_number}</p>}{req.applicant_notes&&<p>{req.applicant_notes}</p>}<div className="ec-form-grid"><label>{t('Nafasi utakayompa','Approved role')}<select value={reviewRole} onChange={e=>setReviewRole(e.target.value)}><option value="GROUP_LEADER">GROUP_LEADER</option><option value="GROUP_SECRETARY">GROUP_SECRETARY</option><option value="GROUP_TREASURER">GROUP_TREASURER</option><option value="COORDINATOR">COORDINATOR</option><option value="BANK_REPRESENTATIVE">BANK_REPRESENTATIVE</option> </select></label><label>{t('Kikundi utakachompa','Assigned group')}<select value={reviewGroupId} onChange={e=>setReviewGroupId(e.target.value)}><option value="">{t('Chagua kikundi','Select group')}</option>{groups.map(g=><option key={g.id} value={g.id}>{g.group_name}</option>)}</select></label><label><input type="checkbox" checked={reviewCanEdit} onChange={e=>setReviewCanEdit(e.target.checked)}/> {t('Ruhusu kuhariri miamala','Allow transaction editing')}</label></div><div className="ec-actions"><button className="primary-btn" disabled={busy} onClick={()=>void approveSignupRequest(req)}>{t('Idhinisha akaunti','Approve account')}</button><button className="secondary-btn" disabled={busy} onClick={()=>void rejectSignupRequest(req)}>{t('Kataa ombi','Reject request')}</button><button className="secondary-btn" disabled={busy} onClick={()=>void deleteSignupRequest(req)}>{t('Futa ombi','Delete request')}</button></div></div>)}</section>}<div className="table-wrap"><table><thead><tr><th>{t('Jina','Name')}</th><th>{t('Email','Email')}</th><th>{t('Nafasi','Role')}</th><th>{t('Cheo','Title')}</th><th>{t('Hali','Status')}</th></tr></thead><tbody>{userRows.map(u=><tr key={u.user_id}><td>{u.display_name}</td><td>{u.username||'—'}</td><td>{u.role}</td><td>{u.job_title||'—'}</td><td>{u.is_active?'ACTIVE':'INACTIVE'}</td></tr>)}</tbody></table></div></section>}<section className="panel excel-import-panel"><div className="panel-heading"><div><h3>{t('Pakia kitabu cha Excel','Upload Excel workbook')}</h3><p>{t('Tumia kitabu cha Credit and Savings Registry chenye laha sita. Mfumo utaoanisha safu za Excel na hifadhidata iliyopo.','Use the Credit and Savings Registry workbook with its six sheets. The app maps Excel columns to the existing database.')}</p></div><span className="chart-tag">.XLSX</span></div>
  <div className="excel-upload-area"><label className="excel-file-label"><span className="excel-file-icon">↑</span><span><b>{t('Chagua Excel file','Choose Excel file')}</b><small>{t('Credit and Savings Registry - WCS.xlsx','Excel workbook (.xlsx)')}</small></span><input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={e=>void handleExcelFile(e.target.files?.[0])}/></label>{excelFileName&&<p className="ec-hint">{t('Faili iliyochaguliwa: ','Selected file: ')}<b>{excelFileName}</b></p>}</div>
  {excelError&&<p className="notice error">{excelError}</p>}{excelResult&&<p className="notice ok">{excelResult}</p>}
  {excelSheets.length>0&&<><h4>{t('Muhtasari wa workbook','Workbook summary')}</h4><div className="excel-sheet-grid">{['Users','Deposits','Loans','Reports','Bank Accounts','Bank Transactions'].map(name=>{const sheet=excelSheets.find(x=>normalizeKey(x.name)===normalizeKey(name));return <div className="excel-sheet-stat" key={name}><span>{excelLabel(name)}</span><b>{sheet?.rows.length||0}</b><small>{t('mistari ya data','data rows')}</small></div>})}</div>
@@ -649,9 +846,15 @@ useEffect(() => {
  <button className="primary-btn" disabled={excelImporting||!isAdmin} onClick={()=>void importExcelWorkbook()}>{excelImporting?t('Inaingiza data...','Importing...'):t('Thibitisha na ingiza data','Confirm & import data')}</button>{!isAdmin&&<p className="ec-hint">{t('Ni SYSTEM_ADMIN pekee anayeruhusiwa ku-import workbook.','Only SYSTEM_ADMIN can import a workbook.')}</p>}</>}
  </section></>;
  };
- useEffect(()=>{if(session)void loadBrandAssets();else{setAvatarUrl('');setLogoUrl('');setLogoPath('');}},[session,profile?.avatar_path]);
+ useEffect(()=>{void loadBrandAssets();},[session?.user?.id,profile?.avatar_path]);
 
- if(!session)return <main className="auth-shell"><section className="auth-card"><div className="language-switch auth-language"><button className={lang==='sw'?'selected':''} onClick={()=>setLang('sw')}>Kiswahili</button><button className={lang==='en'?'selected':''} onClick={()=>setLang('en')}>English</button></div><div className="brand-mark">{logoUrl?<img className="brand-logo-image" src={logoUrl} alt="ECO CONNECT"/>:'E'}</div><h1>ECO CONNECT</h1><p className="muted">Hisa Eco Save &amp; Credit Management</p><form className="auth-form" onSubmit={login}><label>Email</label><input type="email" required value={email} onChange={e=>setEmail(e.target.value)}/><label>{t('Nywila','Password')}</label><div className="password-row"><input type={showPw?'text':'password'} required value={password} onChange={e=>setPassword(e.target.value)}/><button type="button" className="show-btn" onClick={()=>setShowPw(!showPw)}>{showPw?t('Ficha','Hide'):t('Onyesha','Show')}</button></div><button className="primary-btn" disabled={busy}>{busy?t('Inaingia...','Signing in...'):t('Ingia','Sign in')}</button>{msg&&<p className="notice">{msg}</p>}</form><p className="auth-footer">Wildlife Conservation Society</p></section></main>;
+ if(!session||authMode==='set-password')return <main className="auth-shell"><section className="auth-card"><div className="language-switch auth-language"><button className={lang==='sw'?'selected':''} onClick={()=>setLang('sw')}>Kiswahili</button><button className={lang==='en'?'selected':''} onClick={()=>setLang('en')}>English</button></div><div className="brand-mark">{logoUrl?<img className="brand-logo-image" src={logoUrl} alt="ECO CONNECT"/>:'E'}</div><h1>ECO CONNECT</h1><p className="muted">Hisa Eco Save &amp; Credit Management</p>
+ {authMode==='login'&&<><form className="auth-form" onSubmit={login}><label>Email</label><input type="email" required value={email} onChange={e=>setEmail(e.target.value)}/><label>{t('Nywila','Password')}</label><div className="password-row"><input type={showPw?'text':'password'} required value={password} onChange={e=>setPassword(e.target.value)}/><button type="button" className="show-btn" onClick={()=>setShowPw(!showPw)}>{showPw?t('Ficha','Hide'):t('Onyesha','Show')}</button></div><button className="primary-btn" disabled={busy}>{busy?t('Inaingia...','Signing in...'):t('Ingia','Sign in')}</button></form><button type="button" className="secondary-btn" onClick={()=>{setAuthMode('register');setMsg('');}}>{t('Sajili akaunti mpya','Register new account')}</button></>}
+ {authMode==='register'&&<form className="auth-form" onSubmit={startSignup}><p>{t('Jaza taarifa za maombi. Nafasi utakayoomba si ruhusa ya moja kwa moja; Admin ataamua nafasi na vikundi.','Submit your application details. The requested position does not grant access; the administrator will assign the final role and groups.')}</p><label>{t('Jina kamili','Full name')}</label><input required value={signup.display_name} onChange={e=>setSignup({...signup,display_name:e.target.value})}/><label>Email</label><input type="email" required value={email} onChange={e=>setEmail(e.target.value)}/><label>{t('Namba ya simu','Phone number')}</label><input value={signup.phone_number} onChange={e=>setSignup({...signup,phone_number:e.target.value})}/><label>{t('Nafasi unayoomba','Requested position')}</label><select value={signup.requested_position} onChange={e=>setSignup({...signup,requested_position:e.target.value})}><option>Group Leader</option><option>Group Secretary</option><option>Group Treasurer</option><option>Coordinator</option><option>Bank Representative</option><option>WCS Staff (subject to verification)</option><option>Member</option></select><label>{t('Jina la kikundi (ikiwa kinahusika)','Group name (if applicable)')}</label><input value={signup.requested_group} onChange={e=>setSignup({...signup,requested_group:e.target.value})}/><label>{t('Maelezo ya ziada','Additional information')}</label><textarea value={signup.applicant_notes} onChange={e=>setSignup({...signup,applicant_notes:e.target.value})}/><button className="primary-btn" disabled={busy}>{busy?t('Inatuma...','Sending...'):t('Tuma kiungo cha uthibitisho kwenye email','Send verification link to email')}</button></form>}
+ {authMode==='verify'&&<div className="auth-form"><p>{t('Tumetuma kiungo cha uthibitisho kwenye barua pepe yako. Fungua email hiyo na ubofye “Sign in” ili kuthibitisha email na kuendelea.','We sent a verification link to your email. Open it and click “Sign in” to verify your email and continue.')}</p><p><b>{email}</b></p><button type="button" className="primary-btn" disabled={busy} onClick={()=>void resendSignupMagicLink()}>{busy?t('Inatuma...','Sending...'):t('Tuma kiungo tena','Resend verification link')}</button><button type="button" className="secondary-btn" onClick={()=>{setAuthMode('register');setMsg('');}}>{t('Rudi kwenye usajili','Back to registration')}</button></div>}
+ {authMode==='set-password'&&<form className="auth-form" onSubmit={finishSignup}><label>{t('Tengeneza nywila (angalau herufi 8)','Create password (at least 8 characters)')}</label><input type="password" required minLength={8} value={password} onChange={e=>setPassword(e.target.value)}/><button className="primary-btn" disabled={busy}>{t('Tuma ombi la usajili','Submit registration')}</button></form>}
+ {authMode==='pending'&&<div><p>{t('Ombi lako limeshawasilishwa. Admin atakagua taarifa zako na kukupa ruhusa zinazofaa.','Your application has been submitted. An administrator will review your details and assign appropriate access.')}</p><button className="secondary-btn" onClick={()=>{setAuthMode('login');setMsg('');}}>{t('Rudi kuingia','Back to sign in')}</button></div>}
+ {msg&&<p className="notice">{msg}</p>}<p className="auth-footer">Wildlife Conservation Society</p></section></main>;
  if (!profile) return (
   <main className="auth-shell">
     <section className="auth-card">
