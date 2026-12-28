@@ -223,3 +223,66 @@ body{background:#f5f8f6;color:var(--eco-ink)}
   border-radius: 50%;
   object-fit: cover;
 }
+
+/* Chart refinement: square bar corners and sharper, higher-contrast rendering */
+.savings-bar,
+.bar-fill,
+.monthly-report-bars i,
+.report-bar-track i,
+.workbook-track i,
+.ai-live-months i,
+.ai-live-months em {
+  border-radius: 0 !important;
+  rx: 0 !important;
+  shape-rendering: geometricPrecision;
+}
+
+.savings-svg,
+.trend-chart,
+.chart-panel svg {
+  shape-rendering: geometricPrecision;
+  text-rendering: geometricPrecision;
+}
+
+.savings-bar {
+  filter: drop-shadow(0 2px 3px rgba(18, 76, 49, .20)) !important;
+}
+
+.savings-bar:hover {
+  filter: drop-shadow(0 3px 5px rgba(18, 76, 49, .28)) !important;
+  opacity: 1 !important;
+}
+
+.bar-value {
+  fill: #244b35 !important;
+  font-weight: 800;
+}
+
+.bar-label {
+  fill: #405b4b !important;
+  font-weight: 650;
+}
+
+.monthly-deposit-bar {
+  background: linear-gradient(180deg, #45a879 0%, #17633f 100%) !important;
+}
+
+.monthly-loan-bar {
+  background: linear-gradient(180deg, #efb24f 0%, #b96b12 100%) !important;
+}
+
+.report-bar-track i {
+  background: linear-gradient(90deg, #259b67 0%, #0e5938 100%) !important;
+}
+
+.workbook-track i {
+  background: linear-gradient(90deg, #2cae78 0%, #0c5737 100%) !important;
+}
+
+.ai-live-months i {
+  border-radius: 0 !important;
+}
+
+.ai-live-months em {
+  border-radius: 0 !important;
+}
