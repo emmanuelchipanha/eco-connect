@@ -3,8 +3,11 @@ import { defineConfig } from 'vite'
 
 const buildVersion = new Date().toISOString()
 
-// Publishes a unique version marker with every Vercel build.
+// Embed this build's version in the app and publish the server's current version.
 export default defineConfig({
+  define: {
+    __ECO_CONNECT_VERSION__: JSON.stringify(buildVersion),
+  },
   plugins: [
     react(),
     {
