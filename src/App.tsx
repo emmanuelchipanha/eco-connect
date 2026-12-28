@@ -307,9 +307,7 @@ useEffect(() => {
   if(error){
    const authErrorMessage = String(error.message || error);
    if(/user already exists|user exists|already registered|email already exists/i.test(authErrorMessage)){
-    throw new Error(
-     'Kiswahili: Akaunti yenye barua pepe hii tayari ipo. Tafadhali rudi kwenye ukurasa wa kuingia na utumie nywila yako.\n\nEnglish: An account with this email already exists. Please return to the sign-in page and use your password.'
-    );
+    throw new Error(t('Akaunti tayari ipo. Tafadhali rudi kwenye ukurasa wa kuingia.','User already exists. Please return to the login page.'));
    }
    throw error;
   }
@@ -328,9 +326,7 @@ useEffect(() => {
    sessionStorage.removeItem('eco-signup-pending');
    sessionStorage.removeItem('eco-signup-details');
    sessionStorage.removeItem('eco-signup-started-at');
-   throw new Error(
-    'Kiswahili: Akaunti yenye barua pepe hii tayari ipo. Tafadhali rudi kwenye ukurasa wa kuingia na utumie nywila yako.\n\nEnglish: An account with this email already exists. Please return to the sign-in page and use your password.'
-   );
+   throw new Error(t('Akaunti tayari ipo. Tafadhali rudi kwenye ukurasa wa kuingia.','User already exists. Please return to the login page.'));
   }
  }
  async function startSignup(e:FormEvent){
