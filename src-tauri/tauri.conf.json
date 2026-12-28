@@ -47,7 +47,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDcwNUJCMDBGRjY4QUM1M0YKUldRL3hZcjJEN0JiY0ZqQ1NWUFJUYTZBMi8xVWhKUHI3UjR6VytuN0MyMThLK1hVc3Q3RHlSeVIK",
+      "pubkey": "untrusted comment: minisign public key: 705BB00FF68AC53F\nRWQ/xYr2D7BbcFjCSVPRTa6A2/1UhJPr7R4zW+n7C218K+XUst7DyRyR",
       "endpoints": [
         "https://github.com/emmanuelchipanha/eco-connect/releases/latest/download/latest.json"
       ],
