@@ -626,7 +626,7 @@ useEffect(() => {
    <option value="COORDINATOR">{t('Mratibu wa mradi','Project coordinator')}</option>
    <option value="WCS_STAFF">WCS Staff</option>
   </select>)}
-  {field(t('Cheo / nafasi ya kazi','Job title / position'),<select required value={userForm.job_title} onChange={e=>setUserForm({...userForm,job_title:e.target.value})}><option value="">{t('Chagua cheo','Select job title')}</option>{({
+  {field(t('Cheo / nafasi ya kazi','Job title / position'),<select required value={userForm.job_title} onChange={e=>setUserForm({...userForm,job_title:e.target.value})}><option value="">{t('Chagua cheo','Select job title')}</option>{(({
    WCS_STAFF:['Marine Research Assistant','Project Officer','Finance Officer','M&E Officer','Field Officer','Other'],
    COORDINATOR:['Project Coordinator','MCA Coordinator','Livelihood Coordinator'],
    GROUP_LEADER:['Group Chairperson'],
