@@ -168,15 +168,39 @@ useEffect(() => {
   } = supabase.auth.onAuthStateChange((event, s) => {
     setSession(s);
     if (event === 'SIGNED_IN' && s && sessionStorage.getItem('eco-signup-pending') === '1') {
-      try {
-        const saved = JSON.parse(sessionStorage.getItem('eco-signup-details') || '{}');
-        if (saved.email) setEmail(saved.email);
-        if (saved.signup) setSignup(saved.signup);
-        setAuthMode('set-password');
-        setMsg('Email imethibitishwa. Tengeneza nywila yako.');
-      } catch {
-        setMsg('Imeshindikana kurejesha taarifa za usajili. Tafadhali anza tena.');
-      }
+      // Defer Supabase calls outside the auth callback to avoid auth-lock deadlocks.
+      setAuthMode('set-password');
+      setMsg('Inathibitisha taarifa za akaunti...');
+      window.setTimeout(() => {
+        void (async () => {
+          try {
+            const saved = JSON.parse(sessionStorage.getItem('eco-signup-details') || '{}');
+            if (saved.email) setEmail(saved.email);
+            if (saved.signup) setSignup(saved.signup);
+            const signupStartedAt = Number(sessionStorage.getItem('eco-signup-started-at') || 0);
+            const accountCreatedAt = Date.parse(s.user.created_at || '');
+            const isNewAccount = signupStartedAt > 0
+              && Number.isFinite(accountCreatedAt)
+              && accountCreatedAt >= signupStartedAt - 120000;
+
+            if (!isNewAccount) {
+              await supabase.auth.signOut();
+              sessionStorage.removeItem('eco-signup-pending');
+              sessionStorage.removeItem('eco-signup-details');
+              sessionStorage.removeItem('eco-signup-started-at');
+              setSession(null);
+              setPassword('');
+              setAuthMode('login');
+              setMsg(t('Email hii tayari ina akaunti ya ECO CONNECT. Tafadhali ingia kwa kutumia nywila yako.','This email already has an ECO CONNECT account. Please sign in using your password.'));
+              return;
+            }
+            setMsg('Email imethibitishwa. Tengeneza nywila yako.');
+          } catch {
+            setAuthMode('login');
+            setMsg('Imeshindikana kuthibitisha taarifa za usajili. Tafadhali jaribu tena.');
+          }
+        })();
+      }, 0);
     }
   });
 
@@ -273,10 +297,16 @@ useEffect(() => {
   e.preventDefault(); setBusy(true); setMsg('');
   try{
    if(!signup.display_name.trim()||!signup.requested_position.trim())throw new Error(t('Jaza jina na nafasi unayoomba.','Enter your name and requested position.'));
+   sessionStorage.setItem('eco-signup-started-at',String(Date.now()));
    await sendSignupMagicLink();
    setAuthMode('verify');
    setMsg(t('Tumetuma kiungo cha uthibitisho kwenye email yako. Fungua email hiyo na ubofye kiungo ili kuendelea.','A verification link has been sent. Open that email and click the link to continue.'));
-  }catch(e:any){setMsg(e.message||String(e));}finally{setBusy(false);}
+  }catch(e:any){
+   sessionStorage.removeItem('eco-signup-pending');
+   sessionStorage.removeItem('eco-signup-details');
+   sessionStorage.removeItem('eco-signup-started-at');
+   setMsg(e.message||String(e));
+  }finally{setBusy(false);}
  }
  async function resendSignupMagicLink(){
   setBusy(true);setMsg('');
@@ -302,6 +332,7 @@ useEffect(() => {
    await supabase.auth.signOut();
    sessionStorage.removeItem('eco-signup-pending');
    sessionStorage.removeItem('eco-signup-details');
+   sessionStorage.removeItem('eco-signup-started-at');
    setSession(null);setAuthMode('pending');setPassword('');
    setMsg(t('Ombi lako limetumwa kwa Admin. Subiri uhakiki na idhini.','Your application has been submitted to the administrator. Please wait for review and approval.'));
   }catch(e:any){setMsg(e.message||String(e));}finally{setBusy(false);}
