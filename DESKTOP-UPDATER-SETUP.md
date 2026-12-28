@@ -25,14 +25,14 @@ Never put the private key or its password in a source file, commit, issue, or ch
 
 ## 3. Configure the public key
 
-Replace `PUBLIC_KEY_WILL_BE_ADDED_AFTER_SIGNING_KEY_SETUP` in `src-tauri/tauri.conf.json` with the exact public key printed by the signer command. The public key is safe to commit.
+The matching public key is already configured in `src-tauri/tauri.conf.json`. Keep it unchanged for every future release.
 
 ## 4. Publish the first updater-enabled installer
 
-After the public key is committed and the GitHub secrets are set, publish tag `v0.1.3`. The workflow builds the NSIS installer, signs the updater archive, creates `latest.json`, and publishes all assets as a GitHub Release.
+After this updater is merged to `main`, GitHub Actions automatically builds the signed NSIS installer, creates `latest.json`, creates the matching version tag (currently `v0.1.3`), and publishes all assets as a GitHub Release. The first updater-enabled installer must be installed manually once.
 
 Install this first updater-enabled version once. Subsequent releases can be checked and installed from the button inside ECO CONNECT.
 
 ## Future releases
 
-Increase `version` in `src-tauri/tauri.conf.json`, commit the application changes, and push a matching tag (for example `v0.1.4`). Keep the same signing key and public key for every future release.
+For future desktop releases, increase `version` in `src-tauri/tauri.conf.json` and merge that change to `main`. The workflow automatically publishes the matching versioned release. Keep the same signing key and public key for every future release.
