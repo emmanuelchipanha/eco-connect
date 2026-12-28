@@ -6,6 +6,9 @@ on:
       - feature/in-app-desktop-updater
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -21,3 +24,9 @@ jobs:
           VITE_SUPABASE_URL: https://mnmyzaoeytzzffvymrcf.supabase.co
           VITE_SUPABASE_ANON_KEY: sb_publishable_3bK4Or1C-zgUgFQ4hf-xjA_ReixdB8G
         run: npm run build
+      - name: Save the resolved npm lockfile
+        uses: stefanzweifel/git-auto-commit-action@v5
+        with:
+          commit_message: 'Update lockfile for desktop updater dependencies'
+          branch: feature/in-app-desktop-updater
+          file_pattern: package-lock.json
