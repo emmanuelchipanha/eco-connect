@@ -45,6 +45,8 @@ begin
     raise exception 'One or more selected groups do not exist';
   end if;
 
+  v_user_id := v_request.user_id;
+
   insert into public.eco_profiles(
     user_id, username, display_name, role, is_active, job_title, phone_number
   ) values (
