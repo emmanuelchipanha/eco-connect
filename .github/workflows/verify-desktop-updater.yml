@@ -1,13 +1,16 @@
 name: Verify ECO CONNECT desktop updater
 
 on:
+  pull_request:
+    branches:
+      - feature/pwa-update-prompt
   push:
     branches:
-      - feature/in-app-desktop-updater
+      - feature/in-app-desktop-updater-clean
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   verify:
@@ -17,16 +20,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
       - name: Install dependencies
-        run: npm install
+        run: npm ci
       - name: Build web application
         env:
           VITE_SUPABASE_URL: https://mnmyzaoeytzzffvymrcf.supabase.co
-          VITE_SUPABASE_ANON_KEY: sb_publishable_3bK4Or1C-zgUgFQ4hf-xjA_ReixdB8G
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
         run: npm run build
-      - name: Save the resolved npm lockfile
-        uses: stefanzweifel/git-auto-commit-action@v5
-        with:
-          commit_message: 'Update lockfile for desktop updater dependencies'
-          branch: feature/in-app-desktop-updater
-          file_pattern: package-lock.json
