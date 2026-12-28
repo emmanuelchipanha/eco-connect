@@ -14,24 +14,47 @@ export default function DesktopUpdater() {
 
   useEffect(() => {
     if (!isTauri()) return;
+
     let active = true;
+    let checking = false;
+
     const checkForUpdates = async () => {
+      if (!active || checking || document.visibilityState === 'hidden') return;
+      checking = true;
       try {
         const update = await check();
         if (active) setAvailable(update);
       } catch {
-        // Do not interrupt normal app use when update checks fail.
+        // Keep the app usable if the update endpoint or network is unavailable.
+      } finally {
+        checking = false;
       }
     };
+
+    // Check as soon as the desktop app opens.
     void checkForUpdates();
+
+    // Check periodically so an app left open can still discover a new release.
+    const interval = window.setInterval(() => void checkForUpdates(), 30 * 60 * 1000);
+
+    // Check again when the user returns to the desktop app.
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') void checkForUpdates();
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    // Keep the updater notice bilingual when the language is changed elsewhere.
     const onStorage = (event: StorageEvent) => {
       if (event.key === 'eco-connect-language') {
         setLanguage(event.newValue === 'en' ? 'en' : 'sw');
       }
     };
     window.addEventListener('storage', onStorage);
+
     return () => {
       active = false;
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
       window.removeEventListener('storage', onStorage);
     };
   }, []);
