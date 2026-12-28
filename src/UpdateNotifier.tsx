@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 
+declare const __ECO_CONNECT_VERSION__: string
+
 export default function UpdateNotifier() {
   const [updateAvailable, setUpdateAvailable] = useState(false)
 
   useEffect(() => {
-    let currentVersion: string | null = null
     let checking = false
     let disposed = false
 
@@ -20,9 +21,9 @@ export default function UpdateNotifier() {
         const data: { version?: string } = await response.json()
         if (!data.version || disposed) return
 
-        if (currentVersion === null) {
-          currentVersion = data.version
-        } else if (data.version !== currentVersion) {
+        // Compare the server version with the version embedded in this running app.
+        // This detects stale cached/installed builds immediately on startup.
+        if (data.version !== __ECO_CONNECT_VERSION__) {
           setUpdateAvailable(true)
         }
       } catch {
