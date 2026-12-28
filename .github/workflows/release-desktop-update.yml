@@ -45,16 +45,29 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         shell: pwsh
         run: |
-          # Preserve the complete two-line minisign key exactly as stored in the secret.
-          # Validate its structure without printing or modifying the private key.
+          # Accept either the raw two-line minisign key file or the Base64-encoded
+          # complete file emitted by the Codespaces key-generation workflow.
           $key = $env:TAURI_SIGNING_PRIVATE_KEY
           if ([string]::IsNullOrWhiteSpace($key)) { throw 'TAURI_SIGNING_PRIVATE_KEY is empty.' }
+          if (-not $key.TrimStart().StartsWith('untrusted comment:')) {
+            try {
+              $decoded = [System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($key.Trim()))
+              if (-not $decoded.TrimStart().StartsWith('untrusted comment:')) {
+                throw 'Decoded value is not a minisign key file.'
+              }
+              $key = $decoded
+              Write-Host 'Decoded Base64-wrapped private key secret.'
+            } catch {
+              throw 'TAURI_SIGNING_PRIVATE_KEY must be the complete key file or its Base64-encoded contents.'
+            }
+          }
           $lines = $key -split '\r?\n'
-          if ($lines.Count -lt 2 -or -not $lines[0].StartsWith('untrusted comment:')) {
-            throw 'TAURI_SIGNING_PRIVATE_KEY must contain the complete key file, including its untrusted comment line.'
+          if ($lines.Count -lt 2 -or -not $lines[0].Trim().StartsWith('untrusted comment:')) {
+            throw 'Private key file format is invalid.'
           }
           try { [void][Convert]::FromBase64String($lines[1].Trim()) }
-          catch { throw 'The private key payload is not valid Base64. Store the complete key file in TAURI_SIGNING_PRIVATE_KEY.' }
+          catch { throw 'Private key payload is not valid Base64.' }
+          $env:TAURI_SIGNING_PRIVATE_KEY = $key
           npx tauri build --bundles nsis
 
       - name: Create updater manifest
