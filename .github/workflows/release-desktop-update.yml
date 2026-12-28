@@ -7,6 +7,8 @@ on:
     paths:
       - "src-tauri/tauri.conf.json"
       - ".github/workflows/release-desktop-update.yml"
+      - "src/DesktopUpdater.tsx"
+      - "src/main.tsx"
 
 permissions:
   contents: write
