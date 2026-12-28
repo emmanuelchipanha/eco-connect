@@ -5,14 +5,14 @@ language sql
 stable
 security definer
 set search_path = auth, pg_temp
-as $
+as $$
   select exists (
     select 1 from auth.users
     where id = auth.uid()
       and email_confirmed_at is not null
       and lower(email) = lower(trim(p_email))
   );
-$;
+$$;
 revoke all on function public.eco_signup_email_verified(text) from public, anon;
 grant execute on function public.eco_signup_email_verified(text) to authenticated;
 
