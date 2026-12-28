@@ -67,7 +67,12 @@ jobs:
           }
           try { [void][Convert]::FromBase64String($lines[1].Trim()) }
           catch { throw 'Private key payload is not valid Base64.' }
-          $env:TAURI_SIGNING_PRIVATE_KEY = $key
+          # Tauri's updater signer expects the Base64 secret-key payload only,
+          # not minisign's human-readable comment line.
+          $secretPayload = $lines[1].Trim()
+          try { [void][Convert]::FromBase64String($secretPayload) }
+          catch { throw 'Private key payload is not valid Base64.' }
+          $env:TAURI_SIGNING_PRIVATE_KEY = $secretPayload
           npx tauri build --bundles nsis
 
       - name: Create updater manifest
