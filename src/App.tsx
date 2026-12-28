@@ -380,20 +380,25 @@ useEffect(() => {
  async function upload(file:File,bucket:string,folder:string){const safe=file.name.replace(/[^a-zA-Z0-9._-]/g,'_');const path=`${folder}/${crypto.randomUUID()}-${safe}`;const {error}=await supabase.storage.from(bucket).upload(path,file,{upsert:false});if(error)throw error;return path;}
 
  async function loadBrandAssets(){
-  // The login screen also needs the same system logo used after sign-in.
-  // Try the branding record before authentication; retain a cached logo if
-  // the current Supabase RLS policy only permits authenticated reads.
-  const {data:settings,error}=await supabase.from('eco_app_settings').select('logo_path').eq('id','branding').maybeSingle();
-  if(!error){
-   const path=settings?.logo_path||'';
-   const url=path?supabase.storage.from('eco-brand-assets').getPublicUrl(path).data.publicUrl:'';
-   setLogoPath(path);
-   setLogoUrl(url);
-   try{
-    if(path&&url){localStorage.setItem('eco-connect-logo-path',path);localStorage.setItem('eco-connect-logo-url',url);}
-    else if(!path){localStorage.removeItem('eco-connect-logo-path');localStorage.removeItem('eco-connect-logo-url');}
-   }catch{}
-  }else{
+  // Read only the public branding path through a restricted RPC. The logo
+  // itself is delivered through a short-lived signed URL, not a public bucket.
+  try{
+   const {data:path,error}=await supabase.rpc('eco_public_brand_logo_path');
+   if(error)throw error;
+   if(path){
+    const {data:signed,error:signedError}=await supabase.storage.from('eco-brand-assets').createSignedUrl(path,3600);
+    if(signedError)throw signedError;
+    const url=signed?.signedUrl||'';
+    if(!url)throw new Error('Logo URL is unavailable');
+    setLogoPath(path);
+    setLogoUrl(url);
+    try{localStorage.setItem('eco-connect-logo-path',path);localStorage.setItem('eco-connect-logo-url',url);}catch{}
+   }else{
+    setLogoPath('');setLogoUrl('');
+    try{localStorage.removeItem('eco-connect-logo-path');localStorage.removeItem('eco-connect-logo-url');}catch{}
+   }
+  }catch(error){
+   // Retain a previously cached logo if the restricted public lookup fails.
    try{
     const cachedUrl=localStorage.getItem('eco-connect-logo-url')||'';
     const cachedPath=localStorage.getItem('eco-connect-logo-path')||'';
