@@ -14,7 +14,6 @@ export default function DesktopUpdater() {
 
   useEffect(() => {
     if (!isTauri()) return;
-
     let active = true;
     let checking = false;
 
@@ -25,32 +24,22 @@ export default function DesktopUpdater() {
         const update = await check();
         if (active) setAvailable(update);
       } catch {
-        // Keep the app usable if the update endpoint or network is unavailable.
+        // A network/update-service issue must never interrupt normal app use.
       } finally {
         checking = false;
       }
     };
 
-    // Check as soon as the desktop app opens.
     void checkForUpdates();
-
-    // Check periodically so an app left open can still discover a new release.
-    const interval = window.setInterval(() => void checkForUpdates(), 30 * 60 * 1000);
-
-    // Check again when the user returns to the desktop app.
+    const interval = window.setInterval(() => void checkForUpdates(), 5 * 60 * 1000);
     const onVisibilityChange = () => {
       if (document.visibilityState === 'visible') void checkForUpdates();
     };
-    document.addEventListener('visibilitychange', onVisibilityChange);
-
-    // Keep the updater notice bilingual when the language is changed elsewhere.
     const onStorage = (event: StorageEvent) => {
-      if (event.key === 'eco-connect-language') {
-        setLanguage(event.newValue === 'en' ? 'en' : 'sw');
-      }
+      if (event.key === 'eco-connect-language') setLanguage(event.newValue === 'en' ? 'en' : 'sw');
     };
+    document.addEventListener('visibilitychange', onVisibilityChange);
     window.addEventListener('storage', onStorage);
-
     return () => {
       active = false;
       window.clearInterval(interval);
@@ -64,27 +53,44 @@ export default function DesktopUpdater() {
   const installUpdate = async () => {
     if (!available || installing) return;
     setInstalling(true);
-    setMessage(language === 'sw' ? 'Inapakua na kusakinisha...' : 'Downloading and installing...');
+    setMessage(language === 'sw' ? 'Inaweka sasisho...' : 'Installing update...');
     try {
+      // The app downloads and installs the signed update in the background.
+      // The user never needs to find or run a separate installer file.
       await available.downloadAndInstall();
-      setMessage(language === 'sw' ? 'Imekamilika. Mfumo unafunguliwa upya...' : 'Complete. Restarting ECO CONNECT...');
+      setMessage(language === 'sw' ? 'Inafungua upya...' : 'Restarting...');
       await relaunch();
     } catch (error) {
-      setMessage((language === 'sw' ? 'Usasishaji umeshindikana: ' : 'Update failed: ') + String(error));
+      setMessage(language === 'sw' ? 'Imeshindikana. Jaribu tena.' : 'Update failed. Try again.');
       setInstalling(false);
+      console.error('ECO CONNECT desktop update failed:', error);
     }
   };
 
   return (
-    <div style={{ position: 'fixed', right: 16, bottom: 16, zIndex: 99999, fontFamily: 'inherit' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, maxWidth: 'min(420px, calc(100vw - 32px))', padding: '10px 12px', borderRadius: 12, background: '#123b2b', color: '#fff', boxShadow: '0 6px 22px rgba(0,0,0,.2)' }}>
-        <span style={{ fontSize: 13, lineHeight: 1.4 }}>
-          {message || (language === 'sw' ? `Toleo jipya ${available.version} linapatikana.` : `Version ${available.version} is available.`)}
-        </span>
-        <button type="button" onClick={installUpdate} disabled={installing} style={{ flexShrink: 0, border: 0, borderRadius: 8, padding: '9px 12px', background: '#fff', color: '#123b2b', fontWeight: 700, cursor: installing ? 'wait' : 'pointer' }}>
-          {installing ? (language === 'sw' ? 'Inasasisha...' : 'Updating...') : (language === 'sw' ? 'Sasisha' : 'Update')}
-        </button>
-      </div>
+    <div style={{ position: 'fixed', right: 18, bottom: 18, zIndex: 99999, fontFamily: 'inherit' }}>
+      <button
+        type="button"
+        onClick={installUpdate}
+        disabled={installing}
+        title={language === 'sw' ? `Toleo jipya ${available.version} linapatikana. Bonyeza kusasisha.` : `Version ${available.version} is available. Click to update.`}
+        aria-label={language === 'sw' ? 'Sasisha ECO CONNECT' : 'Update ECO CONNECT'}
+        style={{
+          border: '1px solid rgba(255,255,255,.22)',
+          borderRadius: 999,
+          padding: installing ? '9px 14px' : '9px 16px',
+          background: '#123b2b',
+          color: '#fff',
+          boxShadow: '0 4px 16px rgba(0,0,0,.18)',
+          fontSize: 12,
+          fontWeight: 700,
+          letterSpacing: '.02em',
+          cursor: installing ? 'wait' : 'pointer',
+          opacity: installing ? .88 : 1,
+        }}
+      >
+        {installing ? (message || (language === 'sw' ? 'Inasasisha...' : 'Updating...')) : (language === 'sw' ? '↻ Update' : '↻ Update')}
+      </button>
     </div>
   );
 }
