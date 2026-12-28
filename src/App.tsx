@@ -52,6 +52,8 @@ export default function App(){
  const [selectedGroup,setSelectedGroup]=useState<Row|null>(null); const [selectedMember,setSelectedMember]=useState<Row|null>(null);
  const [groupBankForm,setGroupBankForm]=useState({bank_name:'',branch:'',account_holder:'',account_number:''});
  const [showUserForm,setShowUserForm]=useState(false); const [userForm,setUserForm]=useState({display_name:'',email:'',phone_number:'',role:'GROUP_LEADER',job_title:'',member_id:'',group_ids:[] as string[]});
+ const [signupRequests,setSignupRequests]=useState<Row[]>([]);
+ const [reviewRole,setReviewRole]=useState('GROUP_LEADER'); const [reviewGroupId,setReviewGroupId]=useState(''); const [reviewCanEdit,setReviewCanEdit]=useState(false);
  const [profileName,setProfileName]=useState(''); const [profilePhone,setProfilePhone]=useState(''); const [newUserPhoto,setNewUserPhoto]=useState<File|null>(null);
  const [aiQuestion,setAiQuestion]=useState(''); const [aiAnswer,setAiAnswer]=useState(''); const [aiBusy,setAiBusy]=useState(false); const [aiError,setAiError]=useState(''); const [aiWorkbookName,setAiWorkbookName]=useState(''); const [aiWorkbookContext,setAiWorkbookContext]=useState<any>(null); const [aiHistory,setAiHistory]=useState<{question:string;answer:string}[]>([]);
  const [excelFileName,setExcelFileName]=useState(''); const [excelSheets,setExcelSheets]=useState<ExcelSheet[]>([]); const [excelError,setExcelError]=useState(''); const [excelImporting,setExcelImporting]=useState(false); const [excelResult,setExcelResult]=useState('');
@@ -134,12 +136,13 @@ export default function App(){
     setGroupAccess(ga.data || []);
 
     if (p.data?.role === 'SYSTEM_ADMIN') {
-      const ur = await supabase
-        .from('eco_profiles')
-        .select('*')
-        .order('display_name');
-
+      const [ur, sr] = await Promise.all([
+        supabase.from('eco_profiles').select('*').order('display_name'),
+        supabase.from('eco_signup_requests').select('*').eq('status','PENDING').order('created_at',{ascending:false})
+      ]);
       setUserRows(ur.data || []);
+      if (sr.error) throw sr.error;
+      setSignupRequests(sr.data || []);
     }
 
     setTransactions(tx.data || []);
@@ -362,6 +365,32 @@ useEffect(() => {
     setMsg(t('Akaunti imetengenezwa na mwaliko umetumwa kwa email. Ruhusa zimewekwa kulingana na cheo.','Account created and invitation sent by email. Permissions were assigned from the job title.'));
   }
   setBusy(false);
+ }
+ async function approveSignupRequest(request:Row){
+  if(!isAdmin)return;
+  const needsGroup=!['PROJECT_MANAGER','WCS_STAFF'].includes(reviewRole);
+  if(needsGroup&&!reviewGroupId){setMsg(t('Chagua kikundi kabla ya kuidhinisha.','Select a group before approving.'));return;}
+  setBusy(true);setMsg('');
+  try{
+   const {error}=await supabase.rpc('eco_approve_signup_request',{
+    p_request_id:request.id,p_role:reviewRole,
+    p_group_ids:needsGroup?[reviewGroupId]:[],p_can_edit_transactions:reviewCanEdit
+   });
+   if(error)throw error;
+   setMsg(t('Ombi limeidhinishwa na akaunti imewezeshwa.','Application approved and account activated.'));
+   await loadAll();
+  }catch(e:any){setMsg(e.message||String(e));}finally{setBusy(false);}
+ }
+ async function rejectSignupRequest(request:Row){
+  if(!isAdmin)return;
+  const note=window.prompt(t('Sababu ya kukataa (si lazima):','Reason for rejection (optional):'))||'';
+  setBusy(true);setMsg('');
+  try{
+   const {error}=await supabase.rpc('eco_reject_signup_request',{p_request_id:request.id,p_review_notes:note});
+   if(error)throw error;
+   setMsg(t('Ombi limekataliwa.','Application rejected.'));
+   await loadAll();
+  }catch(e:any){setMsg(e.message||String(e));}finally{setBusy(false);}
  }
  async function submitApplication(e:FormEvent){e.preventDefault();const m=member(appForm.member_id);if(!m||!appFile||!planFile)return setMsg(t('Chagua mwanachama na pakia fomu iliyosainiwa pamoja na business plan.','Select a member and upload the signed form and business plan.'));setBusy(true);try{const applicationPath=await upload(appFile,'loan-documents','applications');const planPath=await upload(planFile,'loan-documents','business-plans');const ref=`ECO-APP-${crypto.randomUUID()}`;const {error}=await supabase.from('eco_loan_applications').insert({application_ref:ref,member_id:m.id,group_id:m.group_id,requested_amount_tzs:Number(appForm.requested_amount_tzs),status:'SUBMITTED',application_file_path:applicationPath,business_plan_file_path:planPath,submitted_at:new Date().toISOString(),created_by:session.user.id});if(error)throw error;setMsg(t('Ombi limewasilishwa. Taarifa za mashahidi zinahitaji sehemu maalum kwenye database ili zihifadhiwe salama.','Application submitted. Witness details need dedicated database fields to be stored safely.'));setAppForm({member_id:'',requested_amount_tzs:'',witness1_name:'',witness1_phone:'',witness2_name:'',witness2_phone:''});setAppFile(null);setPlanFile(null);setShowApplicationForm(false);await loadAll();}catch(err:any){setMsg(err.message||String(err));}setBusy(false);}
  async function decide(app:Row,stage:string,decision:string){setBusy(true);const {error}=await supabase.from('eco_loan_approvals').upsert({application_id:app.id,approval_stage:stage,decision,comments:'',decided_by:session.user.id,decided_at:new Date().toISOString()},{onConflict:'application_id,approval_stage'});if(error)setMsg(error.message);else{const status=decision==='REJECTED'?'REJECTED':stage==='WCS_STAFF'?'COORDINATOR_REVIEW':stage==='COORDINATOR'?'GROUP_CONFIRMATION':stage==='BANK_REPRESENTATIVE'?'APPROVED':'GROUP_CONFIRMATION';await supabase.from('eco_loan_applications').update({status}).eq('id',app.id);await loadAll();}setBusy(false);}
@@ -643,7 +672,7 @@ useEffect(() => {
  {userForm.role==='GROUP_LEADER'?<div className="notice"><b>{t('Ruhusa za kiongozi','Group leader access')}:</b> {userForm.job_title==='Group Treasurer'?t('Ataona kikundi chake na kusimamia taarifa za fedha kulingana na cheo cha Mweka Hazina.','Can view their group and manage financial records according to Treasurer permissions.'):userForm.job_title==='Group Secretary'?t('Ataona kikundi chake na kusimamia taarifa za wanachama/kazi za katibu.','Can view their group and manage member/secretary tasks.'):t('Ataona kikundi chake pekee. Hataweza kuona vikundi vingine.','Can only see their own group, not other groups.')}</div>:<div className="notice ok"><b>WCS Staff:</b> {t('Ufikiaji wa vikundi vyote na sehemu zote za kazi za mfumo; hakuna kikomo cha kikundi.','Access to all groups and operational areas; no group restriction.')}</div>}
  <p className="ec-hint">{t('Mfumo utatuma mwaliko kwa email ili mtumiaji aweke nywila yake.','The system will send an email invitation so the user can set their password.')}</p>
  <button className="primary-btn" disabled={busy}>{t('Sajili mtumiaji na tuma email','Register user and send email')}</button>
- </form>}<div className="table-wrap"><table><thead><tr><th>{t('Jina','Name')}</th><th>{t('Email','Email')}</th><th>{t('Nafasi','Role')}</th><th>{t('Cheo','Title')}</th><th>{t('Hali','Status')}</th></tr></thead><tbody>{userRows.map(u=><tr key={u.user_id}><td>{u.display_name}</td><td>{u.username||'—'}</td><td>{u.role}</td><td>{u.job_title||'—'}</td><td>{u.is_active?'ACTIVE':'INACTIVE'}</td></tr>)}</tbody></table></div></section>}<section className="panel excel-import-panel"><div className="panel-heading"><div><h3>{t('Pakia kitabu cha Excel','Upload Excel workbook')}</h3><p>{t('Tumia kitabu cha Credit and Savings Registry chenye laha sita. Mfumo utaoanisha safu za Excel na hifadhidata iliyopo.','Use the Credit and Savings Registry workbook with its six sheets. The app maps Excel columns to the existing database.')}</p></div><span className="chart-tag">.XLSX</span></div>
+ </form>}{signupRequests.length>0&&<section className="panel"><div className="panel-heading"><div><h3>{t('Maombi mapya ya usajili','Pending registration requests')}</h3><p>{t('Chagua nafasi na kikundi cha mwisho kabla ya kuidhinisha.','Assign the final role and group before approval.')}</p></div><span className="chart-tag">{signupRequests.length} PENDING</span></div>{signupRequests.map(req=><div className="notice" key={req.id} style={{marginBottom:12}}><b>{req.display_name}</b> — {req.email}<p>{t('Nafasi iliyoombwa: ','Requested position: ')}{req.requested_position} · {t('Kikundi: ','Group: ')}{req.requested_group||'—'}</p>{req.phone_number&&<p>{req.phone_number}</p>}{req.applicant_notes&&<p>{req.applicant_notes}</p>}<div className="ec-form-grid"><label>{t('Nafasi utakayompa','Approved role')}<select value={reviewRole} onChange={e=>setReviewRole(e.target.value)}><option value="GROUP_LEADER">GROUP_LEADER</option><option value="GROUP_SECRETARY">GROUP_SECRETARY</option><option value="GROUP_TREASURER">GROUP_TREASURER</option><option value="COORDINATOR">COORDINATOR</option><option value="BANK_REPRESENTATIVE">BANK_REPRESENTATIVE</option><option value="MEMBER">MEMBER</option><option value="WCS_STAFF">WCS_STAFF (verify first)</option><option value="PROJECT_MANAGER">PROJECT_MANAGER (verify first)</option></select></label>{!['PROJECT_MANAGER','WCS_STAFF'].includes(reviewRole)&&<label>{t('Kikundi utakachompa','Assigned group')}<select value={reviewGroupId} onChange={e=>setReviewGroupId(e.target.value)}><option value="">{t('Chagua kikundi','Select group')}</option>{groups.map(g=><option key={g.id} value={g.id}>{g.group_name}</option>)}</select></label>}<label><input type="checkbox" checked={reviewCanEdit} onChange={e=>setReviewCanEdit(e.target.checked)}/> {t('Ruhusu kuhariri miamala','Allow transaction editing')}</label></div><div className="ec-actions"><button className="primary-btn" disabled={busy} onClick={()=>void approveSignupRequest(req)}>{t('Idhinisha akaunti','Approve account')}</button><button className="secondary-btn" disabled={busy} onClick={()=>void rejectSignupRequest(req)}>{t('Kataa ombi','Reject request')}</button></div></div>)}</section>}<div className="table-wrap"><table><thead><tr><th>{t('Jina','Name')}</th><th>{t('Email','Email')}</th><th>{t('Nafasi','Role')}</th><th>{t('Cheo','Title')}</th><th>{t('Hali','Status')}</th></tr></thead><tbody>{userRows.map(u=><tr key={u.user_id}><td>{u.display_name}</td><td>{u.username||'—'}</td><td>{u.role}</td><td>{u.job_title||'—'}</td><td>{u.is_active?'ACTIVE':'INACTIVE'}</td></tr>)}</tbody></table></div></section>}<section className="panel excel-import-panel"><div className="panel-heading"><div><h3>{t('Pakia kitabu cha Excel','Upload Excel workbook')}</h3><p>{t('Tumia kitabu cha Credit and Savings Registry chenye laha sita. Mfumo utaoanisha safu za Excel na hifadhidata iliyopo.','Use the Credit and Savings Registry workbook with its six sheets. The app maps Excel columns to the existing database.')}</p></div><span className="chart-tag">.XLSX</span></div>
  <div className="excel-upload-area"><label className="excel-file-label"><span className="excel-file-icon">↑</span><span><b>{t('Chagua Excel file','Choose Excel file')}</b><small>{t('Credit and Savings Registry - WCS.xlsx','Excel workbook (.xlsx)')}</small></span><input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={e=>void handleExcelFile(e.target.files?.[0])}/></label>{excelFileName&&<p className="ec-hint">{t('Faili iliyochaguliwa: ','Selected file: ')}<b>{excelFileName}</b></p>}</div>
  {excelError&&<p className="notice error">{excelError}</p>}{excelResult&&<p className="notice ok">{excelResult}</p>}
  {excelSheets.length>0&&<><h4>{t('Muhtasari wa workbook','Workbook summary')}</h4><div className="excel-sheet-grid">{['Users','Deposits','Loans','Reports','Bank Accounts','Bank Transactions'].map(name=>{const sheet=excelSheets.find(x=>normalizeKey(x.name)===normalizeKey(name));return <div className="excel-sheet-stat" key={name}><span>{excelLabel(name)}</span><b>{sheet?.rows.length||0}</b><small>{t('mistari ya data','data rows')}</small></div>})}</div>
