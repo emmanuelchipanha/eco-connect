@@ -30,7 +30,7 @@ jobs:
       - name: Build signed Windows updater package
         env:
           VITE_SUPABASE_URL: https://mnmyzaoeytzzffvymrcf.supabase.co
-          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_SUPABASE_ANON_KEY: sb_publishable_3bK4Or1C-zgUgFQ4hf-xjA_ReixdB8G
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: npx tauri build --bundles nsis
