@@ -304,7 +304,15 @@ useEffect(() => {
     }
    }
   });
-  if(error)throw error;
+  if(error){
+   const authErrorMessage = String(error.message || error);
+   if(/user already exists|user exists|already registered|email already exists/i.test(authErrorMessage)){
+    throw new Error(
+     'Kiswahili: Akaunti yenye barua pepe hii tayari ipo. Tafadhali rudi kwenye ukurasa wa kuingia na utumie nywila yako.\n\nEnglish: An account with this email already exists. Please return to the sign-in page and use your password.'
+    );
+   }
+   throw error;
+  }
 
   // Existing confirmed accounts are intentionally obfuscated by Supabase.
   // A newly created account is returned with a user id and confirmation_at empty.
