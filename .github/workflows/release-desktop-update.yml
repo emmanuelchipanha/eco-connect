@@ -100,7 +100,8 @@ jobs:
           $signature = (Get-Content $signaturePath -Raw).Trim()
           $version = (Get-Content 'src-tauri/tauri.conf.json' -Raw | ConvertFrom-Json).version
           $tag = "v$version"
-          $assetUrl = "https://github.com/emmanuelchipanha/eco-connect/releases/download/$tag/$($installer.Name)"
+          $assetName = $installer.Name -replace ' ', '.'
+          $assetUrl = "https://github.com/emmanuelchipanha/eco-connect/releases/download/$tag/$assetName"
           $manifest = @{
             version = $version
             notes = 'ECO CONNECT desktop improvements and fixes.'
