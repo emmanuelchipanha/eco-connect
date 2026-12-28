@@ -1,0 +1,19 @@
+{
+  "id": "/",
+  "name": "ECO CONNECT",
+  "short_name": "ECO CONNECT",
+  "description": "ECO CONNECT - Credit and Savings Management",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#16834a",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
