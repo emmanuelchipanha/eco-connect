@@ -34,7 +34,6 @@ export default function App(){
  const [email,setEmail]=useState(''); const [password,setPassword]=useState(''); const [showPw,setShowPw]=useState(false);
  const [authMode,setAuthMode]=useState<'login'|'register'|'verify'|'set-password'|'pending'>('login');
  const [signup,setSignup]=useState({display_name:'',phone_number:'',requested_position:'Group Leader',requested_group:'',applicant_notes:''});
- const [otp,setOtp]=useState('');
  const [groups,setGroups]=useState<Row[]>([]); const [members,setMembers]=useState<Row[]>([]); const [userRows,setUserRows]=useState<Row[]>([]); const [groupAccess,setGroupAccess]=useState<Row[]>([]); const [transactions,setTransactions]=useState<Row[]>([]); const [loans,setLoans]=useState<Row[]>([]);
  const [applications,setApplications]=useState<Row[]>([]); const [approvals,setApprovals]=useState<Row[]>([]); const [smsRows,setSmsRows]=useState<Row[]>([]); const [bankAccounts,setBankAccounts]=useState<Row[]>([]); const [bankRows,setBankRows]=useState<Row[]>([]); const [master,setMaster]=useState<Row[]>([]);
  const [search,setSearch]=useState(''); const [groupFilter,setGroupFilter]=useState('ALL'); const [fromDate,setFromDate]=useState(''); const [toDate,setToDate]=useState(''); const [reportType,setReportType]=useState<'overview'|'members'|'deposits'|'loans'|'bank'>('overview');
@@ -303,7 +302,7 @@ useEffect(() => {
    await supabase.auth.signOut();
    sessionStorage.removeItem('eco-signup-pending');
    sessionStorage.removeItem('eco-signup-details');
-   setSession(null);setAuthMode('pending');setPassword('');setOtp('');
+   setSession(null);setAuthMode('pending');setPassword('');
    setMsg(t('Ombi lako limetumwa kwa Admin. Subiri uhakiki na idhini.','Your application has been submitted to the administrator. Please wait for review and approval.'));
   }catch(e:any){setMsg(e.message||String(e));}finally{setBusy(false);}
  }
