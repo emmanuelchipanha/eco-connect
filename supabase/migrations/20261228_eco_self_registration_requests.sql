@@ -21,6 +21,7 @@ create index if not exists eco_signup_requests_status_created_idx
   on public.eco_signup_requests(status, created_at desc);
 
 alter table public.eco_signup_requests enable row level security;
+grant select, insert, update, delete on public.eco_signup_requests to authenticated;
 
 drop policy if exists "Applicants can create their own signup request" on public.eco_signup_requests;
 create policy "Applicants can create their own signup request"
