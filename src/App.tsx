@@ -166,7 +166,20 @@ useEffect(() => {
 
   const {
     data: { subscription }
-  } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
+  } = supabase.auth.onAuthStateChange((event, s) => {
+    setSession(s);
+    if (event === 'SIGNED_IN' && s && sessionStorage.getItem('eco-signup-pending') === '1') {
+      try {
+        const saved = JSON.parse(sessionStorage.getItem('eco-signup-details') || '{}');
+        if (saved.email) setEmail(saved.email);
+        if (saved.signup) setSignup(saved.signup);
+        setAuthMode('set-password');
+        setMsg('Email imethibitishwa. Tengeneza nywila yako.');
+      } catch {
+        setMsg('Imeshindikana kurejesha taarifa za usajili. Tafadhali anza tena.');
+      }
+    }
+  });
 
   return () => subscription.unsubscribe();
 }, []);
@@ -242,24 +255,35 @@ useEffect(() => {
  const chosenMember=member(txForm.member_id); const loanMember=member(loanForm.member_id);
  const canActOnStage=(app:Row,stage:string)=>{const idx=STAGES.indexOf(stage);const previous=idx===0?'APPROVED':approvals.find(x=>x.application_id===app.id&&x.approval_stage===STAGES[idx-1])?.decision;const roleAllowed=isAdmin||(stage==='WCS_STAFF'&&role==='WCS_STAFF')||(stage==='COORDINATOR'&&role==='COORDINATOR')||(stage==='GROUP_CHAIRPERSON'&&role==='GROUP_LEADER')||(stage==='GROUP_SECRETARY'&&role==='GROUP_SECRETARY')||(stage==='GROUP_TREASURER'&&role==='GROUP_TREASURER')||(stage==='BANK_REPRESENTATIVE'&&role==='BANK_REPRESENTATIVE');return roleAllowed&&previous==='APPROVED'&&!approvals.some(x=>x.application_id===app.id&&x.approval_stage===stage&&x.decision!=='PENDING');};
  async function login(e:FormEvent){e.preventDefault();setBusy(true);setMsg('');const {error}=await supabase.auth.signInWithPassword({email,password});if(error)setMsg(error.message);setBusy(false);}
+ async function sendSignupMagicLink(){
+  const normalizedEmail=email.trim().toLowerCase();
+  if(!normalizedEmail)throw new Error(t('Weka barua pepe yako.','Enter your email address.'));
+  sessionStorage.setItem('eco-signup-pending','1');
+  sessionStorage.setItem('eco-signup-details',JSON.stringify({email:normalizedEmail,signup}));
+  const {error}=await supabase.auth.signInWithOtp({
+   email:normalizedEmail,
+   options:{
+    shouldCreateUser:true,
+    emailRedirectTo:window.location.origin+'/?signup=1',
+    data:{display_name:signup.display_name.trim()}
+   }
+  });
+  if(error)throw error;
+ }
  async function startSignup(e:FormEvent){
   e.preventDefault(); setBusy(true); setMsg('');
   try{
    if(!signup.display_name.trim()||!signup.requested_position.trim())throw new Error(t('Jaza jina na nafasi unayoomba.','Enter your name and requested position.'));
-   const {error}=await supabase.auth.signInWithOtp({email:email.trim().toLowerCase(),options:{shouldCreateUser:true,data:{display_name:signup.display_name.trim()}}});
-   if(error)throw error;
+   await sendSignupMagicLink();
    setAuthMode('verify');
-   setMsg(t('Nimetuma namba ya uthibitisho kwenye email yako.','A verification code has been sent to your email.'));
+   setMsg(t('Tumetuma kiungo cha uthibitisho kwenye email yako. Fungua email hiyo na ubofye kiungo ili kuendelea.','A verification link has been sent. Open that email and click the link to continue.'));
   }catch(e:any){setMsg(e.message||String(e));}finally{setBusy(false);}
  }
- async function verifySignupOtp(e:FormEvent){
-  e.preventDefault();setBusy(true);setMsg('');
+ async function resendSignupMagicLink(){
+  setBusy(true);setMsg('');
   try{
-   const {data,error}=await supabase.auth.verifyOtp({email:email.trim().toLowerCase(),token:otp.trim(),type:'email'});
-   if(error)throw error;
-   if(!data.session)throw new Error(t('Uthibitisho haujakamilika. Jaribu tena.','Verification did not complete. Please try again.'));
-   setSession(data.session);setAuthMode('set-password');
-   setMsg(t('Email imethibitishwa. Tengeneza nywila yako.','Email verified. Create your password.'));
+   await sendSignupMagicLink();
+   setMsg(t('Kiungo kipya kimetumwa kwenye email yako.','A new verification link has been sent to your email.'));
   }catch(e:any){setMsg(e.message||String(e));}finally{setBusy(false);}
  }
  async function finishSignup(e:FormEvent){
@@ -277,6 +301,8 @@ useEffect(() => {
    });
    if(error)throw error;
    await supabase.auth.signOut();
+   sessionStorage.removeItem('eco-signup-pending');
+   sessionStorage.removeItem('eco-signup-details');
    setSession(null);setAuthMode('pending');setPassword('');setOtp('');
    setMsg(t('Ombi lako limetumwa kwa Admin. Subiri uhakiki na idhini.','Your application has been submitted to the administrator. Please wait for review and approval.'));
   }catch(e:any){setMsg(e.message||String(e));}finally{setBusy(false);}
@@ -696,8 +722,8 @@ useEffect(() => {
 
  if(!session||authMode==='set-password')return <main className="auth-shell"><section className="auth-card"><div className="language-switch auth-language"><button className={lang==='sw'?'selected':''} onClick={()=>setLang('sw')}>Kiswahili</button><button className={lang==='en'?'selected':''} onClick={()=>setLang('en')}>English</button></div><div className="brand-mark">{logoUrl?<img className="brand-logo-image" src={logoUrl} alt="ECO CONNECT"/>:'E'}</div><h1>ECO CONNECT</h1><p className="muted">Hisa Eco Save &amp; Credit Management</p>
  {authMode==='login'&&<><form className="auth-form" onSubmit={login}><label>Email</label><input type="email" required value={email} onChange={e=>setEmail(e.target.value)}/><label>{t('Nywila','Password')}</label><div className="password-row"><input type={showPw?'text':'password'} required value={password} onChange={e=>setPassword(e.target.value)}/><button type="button" className="show-btn" onClick={()=>setShowPw(!showPw)}>{showPw?t('Ficha','Hide'):t('Onyesha','Show')}</button></div><button className="primary-btn" disabled={busy}>{busy?t('Inaingia...','Signing in...'):t('Ingia','Sign in')}</button></form><button type="button" className="secondary-btn" onClick={()=>{setAuthMode('register');setMsg('');}}>{t('Sajili akaunti mpya','Register new account')}</button></>}
- {authMode==='register'&&<form className="auth-form" onSubmit={startSignup}><p>{t('Jaza taarifa za maombi. Nafasi utakayoomba si ruhusa ya moja kwa moja; Admin ataamua nafasi na vikundi.','Submit your application details. The requested position does not grant access; the administrator will assign the final role and groups.')}</p><label>{t('Jina kamili','Full name')}</label><input required value={signup.display_name} onChange={e=>setSignup({...signup,display_name:e.target.value})}/><label>Email</label><input type="email" required value={email} onChange={e=>setEmail(e.target.value)}/><label>{t('Namba ya simu','Phone number')}</label><input value={signup.phone_number} onChange={e=>setSignup({...signup,phone_number:e.target.value})}/><label>{t('Nafasi unayoomba','Requested position')}</label><select value={signup.requested_position} onChange={e=>setSignup({...signup,requested_position:e.target.value})}><option>Group Leader</option><option>Group Secretary</option><option>Group Treasurer</option><option>Coordinator</option><option>Bank Representative</option><option>WCS Staff (subject to verification)</option><option>Member</option></select><label>{t('Jina la kikundi (ikiwa kinahusika)','Group name (if applicable)')}</label><input value={signup.requested_group} onChange={e=>setSignup({...signup,requested_group:e.target.value})}/><label>{t('Maelezo ya ziada','Additional information')}</label><textarea value={signup.applicant_notes} onChange={e=>setSignup({...signup,applicant_notes:e.target.value})}/><button className="primary-btn" disabled={busy}>{busy?t('Inatuma...','Sending...'):t('Tuma OTP kwenye email','Send email verification code')}</button></form>}
- {authMode==='verify'&&<form className="auth-form" onSubmit={verifySignupOtp}><p>{t('Weka namba ya uthibitisho iliyotumwa kwenye email yako.','Enter the verification code sent to your email.')}</p><label>{t('Namba ya uthibitisho','Verification code')}</label><input required inputMode="numeric" value={otp} onChange={e=>setOtp(e.target.value)}/><button className="primary-btn" disabled={busy}>{t('Thibitisha email','Verify email')}</button></form>}
+ {authMode==='register'&&<form className="auth-form" onSubmit={startSignup}><p>{t('Jaza taarifa za maombi. Nafasi utakayoomba si ruhusa ya moja kwa moja; Admin ataamua nafasi na vikundi.','Submit your application details. The requested position does not grant access; the administrator will assign the final role and groups.')}</p><label>{t('Jina kamili','Full name')}</label><input required value={signup.display_name} onChange={e=>setSignup({...signup,display_name:e.target.value})}/><label>Email</label><input type="email" required value={email} onChange={e=>setEmail(e.target.value)}/><label>{t('Namba ya simu','Phone number')}</label><input value={signup.phone_number} onChange={e=>setSignup({...signup,phone_number:e.target.value})}/><label>{t('Nafasi unayoomba','Requested position')}</label><select value={signup.requested_position} onChange={e=>setSignup({...signup,requested_position:e.target.value})}><option>Group Leader</option><option>Group Secretary</option><option>Group Treasurer</option><option>Coordinator</option><option>Bank Representative</option><option>WCS Staff (subject to verification)</option><option>Member</option></select><label>{t('Jina la kikundi (ikiwa kinahusika)','Group name (if applicable)')}</label><input value={signup.requested_group} onChange={e=>setSignup({...signup,requested_group:e.target.value})}/><label>{t('Maelezo ya ziada','Additional information')}</label><textarea value={signup.applicant_notes} onChange={e=>setSignup({...signup,applicant_notes:e.target.value})}/><button className="primary-btn" disabled={busy}>{busy?t('Inatuma...','Sending...'):t('Tuma kiungo cha uthibitisho kwenye email','Send verification link to email')}</button></form>}
+ {authMode==='verify'&&<div className="auth-form"><p>{t('Tumetuma kiungo cha uthibitisho kwenye barua pepe yako. Fungua email hiyo na ubofye “Sign in” ili kuthibitisha email na kuendelea.','We sent a verification link to your email. Open it and click “Sign in” to verify your email and continue.')}</p><p><b>{email}</b></p><button type="button" className="primary-btn" disabled={busy} onClick={()=>void resendSignupMagicLink()}>{busy?t('Inatuma...','Sending...'):t('Tuma kiungo tena','Resend verification link')}</button><button type="button" className="secondary-btn" onClick={()=>{setAuthMode('register');setMsg('');}}>{t('Rudi kwenye usajili','Back to registration')}</button></div>}
  {authMode==='set-password'&&<form className="auth-form" onSubmit={finishSignup}><label>{t('Tengeneza nywila (angalau herufi 8)','Create password (at least 8 characters)')}</label><input type="password" required minLength={8} value={password} onChange={e=>setPassword(e.target.value)}/><button className="primary-btn" disabled={busy}>{t('Tuma ombi la usajili','Submit registration')}</button></form>}
  {authMode==='pending'&&<div><p>{t('Ombi lako limeshawasilishwa. Admin atakagua taarifa zako na kukupa ruhusa zinazofaa.','Your application has been submitted. An administrator will review your details and assign appropriate access.')}</p><button className="secondary-btn" onClick={()=>{setAuthMode('login');setMsg('');}}>{t('Rudi kuingia','Back to sign in')}</button></div>}
  {msg&&<p className="notice">{msg}</p>}<p className="auth-footer">Wildlife Conservation Society</p></section></main>;
